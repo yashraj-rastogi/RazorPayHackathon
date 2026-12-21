@@ -117,3 +117,8 @@ lerna-debug.log*
 ehthumbs.db
 Thumbs.db
 [Dd]esktop.ini
+
+# Local configuration
+.env
+.env.*
+!.env.example
