@@ -78,6 +78,8 @@ def main():
         assert exc.status_code == 403
     else:
         raise AssertionError("operator created event")
+    from backend.tests.test_razorpay_test import exercise_provider
+    exercise_provider(db, root)
     print("PASS: 50 deliveries, distinct event, conflicts, leases, retries, audit, roles")
 
 

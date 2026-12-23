@@ -22,3 +22,21 @@ The staging API accepts verified Firebase email/password ID tokens. It checks me
 With an active owner account, open /merchant and select **Run ₹799 test** twice. Each click delivers a distinct synthetic event for the same invoice. Expect one case named test-demo799 and two entries in its history. Repeating an identical event ID through POST /api/v2/sandbox/events returns its original result. An example body is `{"invoiceId":"demo799","eventId":"example-1","amountPaise":79900}`. Changed amounts return 409. This route requires a verified owner token and has no provider connection.
 
 Each new invoice reserves one read-only check. Jobs stay queued on Vercel. The local emulator suite exercises the worker, expiry, retry backoff, exhaustion and completion. Run it with the Java emulator command and environment in .github/workflows/ci.yml. No composite index or hosted worker is needed at this stage. Reviews and accepted events append immutable audit entries via the server. The history endpoint returns the latest 50 transitions without private notes.
+
+## Razorpay test subscriptions
+
+Use a single isolated test account for this workspace. Set the following server-only variables on the merchant preview branch. Redeploy after changes.
+
+| Variable | Value |
+| --- | --- |
+| RG_TEST_ACCOUNT_ID | Account ID from the test webhook envelope, beginning with acc_ |
+| RG_TEST_WORKSPACE | demoA |
+| RG_TEST_KEY_ID | Test API key ID beginning with rzp_test_ |
+| RG_TEST_KEY_SECRET | Corresponding private test API secret |
+| RG_TEST_WEBHOOK_SECRET | A separate high-entropy secret used exclusively for this test webhook |
+
+As owner, select **Check Razorpay test connection**. This reads at most one subscription and discards the response. A successful check verifies API access only. It cannot validate the account mapping, webhook signature or public delivery.
+
+The callback is POST /api/v2/webhooks/razorpay-test. Subscribe only to subscription.pending, subscription.halted and subscription.charged in test mode. Use a dedicated staging endpoint reachable by the provider. An interactive Vercel login blocks callbacks. Keep preview protection enabled and never paste project-wide bypass tokens into callback URLs. Do not configure the callback until dedicated delivery access is available.
+
+The server verifies the raw signature, checks the configured account and queries Razorpay with test keys. Webhook envelopes may omit mode, so never reuse the signing secret in live mode. Unmatched events go to rgWorkspaces/demoA/reconciliation. Provider payments are separate from recovery totals. No link creation, mandate retry, cancellation, refund or messaging is enabled. Verify the actual invoice fields and signed callbacks in staging before relying on results.

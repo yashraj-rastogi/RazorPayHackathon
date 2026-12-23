@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend import config
+from backend.routers import razorpay_test
 from backend.db import firestore
 from backend.routers import cases, dashboard, events, metrics, simulate, webhooks, merchant
 
@@ -88,6 +89,7 @@ def readiness():
 
 
 app.include_router(merchant.router)
+app.include_router(razorpay_test.router)
 
 
 @app.middleware("http")
@@ -102,7 +104,7 @@ async def merchant_response(request: Request, call_next):
     except Exception:
         response = JSONResponse({}, status_code=503)
     if response.status_code >= 400:
-        codes = {401: "unauthenticated", 403: "access_denied", 404: "not_found",
+        codes = {400: "invalid_request", 401: "unauthenticated", 403: "access_denied", 404: "not_found",
                  405: "method_not_allowed", 409: "conflict", 422: "invalid_request"}
         response = JSONResponse(
             {"code": codes.get(response.status_code, "unavailable"), "requestId": request_id},

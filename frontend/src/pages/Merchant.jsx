@@ -134,6 +134,11 @@ export default function Merchant() {
         })}>Refresh</button>
         {session.member.role === 'owner' && <button className="btn" disabled={busy}
           onClick={() => run(simulate)}>Run ₹799 test</button>}
+        {session.member.role === "owner" && <button className="btn" disabled={busy}
+          onClick={() => run(async () => {
+            await api(session.token, "integrations/razorpay-test");
+            setMessage("Razorpay test subscriptions API connected. Webhook delivery remains unverified.");
+          })}>Check Razorpay test connection</button>}
         <p>{session.items.length ? 'Cases · up to 50 records' : 'No cases in this workspace yet.'}</p>
         {session.items.map(item => <article key={item.id}>
           <h3>{item.id} · {item.status}</h3>

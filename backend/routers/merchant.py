@@ -147,3 +147,20 @@ def history(case_id: str, uid=Depends(identity)):
     return {"items": [{"transition": row.get("transition"), "at": row.get("at"),
                        "actor": "system" if row.get("actor") == "worker" else "merchant"}
                       for row in rows]}
+
+
+@router.get("/integrations/razorpay-test")
+def check_razorpay(uid=Depends(identity)):
+    """Owner-triggered read-only check. Never return provider records."""
+    from backend.routers import razorpay_test
+
+    workspace, role = scope(get_db(), uid)
+    if role != "owner":
+        raise HTTPException(403)
+    _, assigned, auth, _ = razorpay_test.settings()
+    if assigned != workspace.id:
+        raise HTTPException(403)
+    result = razorpay_test.fetch(auth, "subscriptions", count=1)
+    if not isinstance(result.get("items"), list):
+        raise HTTPException(503)
+    return {"mode": "test", "subscriptions": "reachable"}
