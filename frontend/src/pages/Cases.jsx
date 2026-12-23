@@ -16,11 +16,12 @@ export default function Cases() {
   const [filter, setFilter] = useState(undefined);
 
   useEffect(() => {
-    setLoading(true);
+    let active = true;
     api.getCases({ decision: filter, limit: 100 })
-      .then(d => setCases(d.cases || []))
+      .then(d => { if (active) setCases(d.cases || []); })
       .catch(console.error)
-      .finally(() => setLoading(false));
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [filter]);
 
   if (loading) {
@@ -45,7 +46,12 @@ export default function Cases() {
           <button
             key={f.label}
             className={`filter-btn ${filter === f.value ? 'active' : ''}`}
-            onClick={() => setFilter(f.value)}
+            onClick={() => {
+              if (filter !== f.value) {
+                setLoading(true);
+                setFilter(f.value);
+              }
+            }}
           >
             {f.label}
           </button>

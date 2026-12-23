@@ -111,16 +111,13 @@ function MessagePreview({ caseId }) {
   const [loading, setLoading] = useState(true);
   const [switching, setSwitching] = useState(false);
 
-  const fetchMsg = () => {
-    setLoading(true);
-    api.getCaseMessage(caseId)
-      .then(setMsg)
-      .catch(() => setMsg(null))
-      .finally(() => setLoading(false));
-  };
-
   useEffect(() => {
-    fetchMsg();
+    let active = true;
+    api.getCaseMessage(caseId)
+      .then(value => { if (active) setMsg(value); })
+      .catch(() => { if (active) setMsg(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [caseId]);
 
   const handleSimulateLanguageSwitch = async (replyCode) => {
@@ -237,6 +234,10 @@ function MessagePreview({ caseId }) {
 
 export default function CaseDetail() {
   const { caseId } = useParams();
+  return <CaseView key={caseId} caseId={caseId} />;
+}
+
+function CaseView({ caseId }) {
   const navigate = useNavigate();
   const [detail, setDetail] = useState(null);
   const [audit, setAudit] = useState(null);
@@ -247,23 +248,29 @@ export default function CaseDetail() {
   const [dispatchType, setDispatchType] = useState('recover');
   const [targetPhone, setTargetPhone] = useState('+917355788131');
 
+  const [revision, setRevision] = useState(0);
   const load = () => {
     setLoading(true);
+    setRevision(value => value + 1);
+  };
+
+  useEffect(() => {
+    let active = true;
     api.getCase(caseId)
       .then(d => {
+        if (!active) return;
         setDetail(d);
         api.getCaseAudit(caseId)
-          .then(setAudit)
-          .catch(() => setAudit({ events: [] }));
+          .then(value => { if (active) setAudit(value); })
+          .catch(() => { if (active) setAudit({ events: [] }); });
       })
       .catch(err => {
         console.error(err);
-        setDetail(null);
+        if (active) setDetail(null);
       })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => { load(); }, [caseId]);
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [caseId, revision]);
 
   const handleRecover = async (phoneOverride = null) => {
     setActionMsg('EXECUTING ACTION VIA RAZORPAY...');

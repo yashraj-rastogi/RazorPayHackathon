@@ -33,15 +33,20 @@ export default function Dashboard() {
   const [pitchRunning, setPitchRunning] = useState(false);
   const [demoPhone, setDemoPhone] = useState('+917355788131');
 
+  const [revision, setRevision] = useState(0);
   const load = () => {
     setLoading(true);
-    api.getDashboard()
-      .then(setData)
-      .catch(console.error)
-      .finally(() => setLoading(false));
+    setRevision(value => value + 1);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    let active = true;
+    api.getDashboard()
+      .then(value => { if (active) setData(value); })
+      .catch(console.error)
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [revision]);
 
   // Auto-refresh dashboard every 10 seconds for live demo
   useEffect(() => {

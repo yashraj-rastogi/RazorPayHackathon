@@ -11,15 +11,20 @@ export default function ReviewQueue() {
   const [approvalModalCase, setApprovalModalCase] = useState(null);
   const [targetPhone, setTargetPhone] = useState('+917355788131');
 
+  const [revision, setRevision] = useState(0);
   const load = () => {
     setLoading(true);
-    api.getCases({ decision: 'QUEUE_FOR_REVIEW', limit: 100 })
-      .then(d => setCases(d.cases || []))
-      .catch(console.error)
-      .finally(() => setLoading(false));
+    setRevision(value => value + 1);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    let active = true;
+    api.getCases({ decision: 'QUEUE_FOR_REVIEW', limit: 100 })
+      .then(d => { if (active) setCases(d.cases || []); })
+      .catch(console.error)
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [revision]);
 
   const setMsg = (caseId, msg) => setActionMsgs(p => ({ ...p, [caseId]: msg }));
 
