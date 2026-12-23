@@ -89,8 +89,8 @@ BLOCKED checks always run before QUEUE_FOR_REVIEW checks.
 
 ### Prerequisites
 
-- Python 3.11+
-- Node.js 18+
+- Python 3.12
+- Node.js 24
 - Firebase project with Firestore enabled
 - Razorpay Test Mode account
 - Gemini API key (Google AI Studio)
@@ -98,14 +98,13 @@ BLOCKED checks always run before QUEUE_FOR_REVIEW checks.
 ### Backend
 
 ```bash
-cd backend
-python -m venv venv
-venv\Scripts\activate        # Windows
-pip install -r requirements.txt
+# From the repository root, using Python 3.12
+python -m venv .venv
+source .venv/bin/activate  # Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
 
-# Copy env file
-copy ..\\.env.example ..\\.env
-# Edit .env with your credentials
+# For local server use only, copy .env.example to .env if missing
+# and supply sandbox credentials. Never commit .env.
 
 # Start backend
 uvicorn backend.main:app --reload --port 8000
@@ -115,7 +114,7 @@ uvicorn backend.main:app --reload --port 8000
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 # → http://localhost:5173
 ```
@@ -140,15 +139,23 @@ python evaluation/evaluate.py \
 ### Running Tests
 
 ```bash
-cd backend
-pytest tests/ -v
+# From the root with the development environment activated
+python -m pip check
+python -m pytest -q
+# Run one suite
+python -m pytest backend/tests/test_webhook.py -v
 
-# Individual suites
-pytest tests/test_policy.py       # All policy branches
-pytest tests/test_diagnosis.py    # Deterministic routing + Gemini fallback
-pytest tests/test_webhook.py      # payment_link.paid → RECOVERED
-pytest tests/test_idempotency.py  # Duplicate prevention
+# With Node 24
+cd frontend
+npm ci
+npm run lint -- --deny-warnings
+npm run build
 ```
+
+Unit tests use a mock Firestore client and block network sockets. No provider
+credentials are required. API and local installs share the root requirements
+and constraints. Update the constraints when changing dependencies and verify
+both installs in fresh environments.
 
 ---
 
