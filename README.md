@@ -153,8 +153,8 @@ npm run build
 ```
 
 Unit tests use a mock Firestore client and block network sockets. No provider
-credentials are required. API and local installs share the root requirements
-and constraints. Update the constraints when changing dependencies and verify
+credentials are required. API and local installs share the pinned root requirements
+with extra development constraints. Update both files when changing dependencies and verify
 both installs in fresh environments.
 
 ---
