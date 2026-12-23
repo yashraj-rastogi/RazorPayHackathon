@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend import config
 from backend.db import firestore
-from backend.routers import cases, dashboard, events, metrics, simulate, webhooks
+from backend.routers import cases, dashboard, events, metrics, simulate, webhooks, merchant
 
 app = FastAPI(
     title="RevGuard API",
@@ -25,7 +25,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in config.CORS_ORIGINS],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
 )
 
 
@@ -85,3 +85,31 @@ def readiness():
     except Exception:
         return JSONResponse({"status": "not_ready"}, status_code=503, headers=headers)
     return JSONResponse({"status": "ready"}, headers=headers)
+
+
+app.include_router(merchant.router)
+
+
+@app.middleware("http")
+async def merchant_response(request: Request, call_next):
+    if not request.url.path.startswith("/api/v2/"):
+        return await call_next(request)
+    from uuid import uuid4
+    request_id = uuid4().hex
+    try:
+        response = await call_next(request)
+    except Exception:
+        response = JSONResponse({}, status_code=503)
+    if response.status_code >= 400:
+        codes = {401: "unauthenticated", 403: "access_denied", 404: "not_found",
+                 405: "method_not_allowed", 409: "conflict", 422: "invalid_request"}
+        response = JSONResponse(
+            {"code": codes.get(response.status_code, "unavailable"), "requestId": request_id},
+            status_code=response.status_code,
+            headers={k: v for k, v in response.headers.items() if k.startswith("access-control-")},
+        )
+        if response.status_code == 401:
+            response.headers["WWW-Authenticate"] = "Bearer"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Request-ID"] = request_id
+    return response
