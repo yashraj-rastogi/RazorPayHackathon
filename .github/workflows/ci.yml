@@ -40,3 +40,14 @@ jobs:
       - run: npm ci
       - run: npm run lint -- --deny-warnings
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Smoke-test public routes without external requests
+        run: |
+          python -m pip install playwright==1.62.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          npm run preview -- --host 127.0.0.1 --port 4199 --strictPort &
+          trap 'kill $!' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4199/ >/dev/null
+          python tests/smoke.py
