@@ -5,7 +5,7 @@ POST /api/v1/events/seed   — seed synthetic dataset (dev only)
 """
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.models.event import NormalizedRevenueEvent
 from backend.services.ingestion import ingest_event
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/v1/events", tags=["events"])
 
 
 class SeedRequest(BaseModel):
-    count: int = 250
+    count: int = Field(default=250, ge=1, le=250)
     dataset_version: str = "v1"
     seed: int = 42
 
@@ -46,8 +46,6 @@ async def seed_dataset(req: SeedRequest):
     Development/demo only — protect this endpoint in production.
     """
     try:
-        import sys
-        sys.path.insert(0, ".")
         from data.generator import generate
         events, _ = generate(req.seed, req.count)
 

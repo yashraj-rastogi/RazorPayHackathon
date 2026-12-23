@@ -43,6 +43,7 @@ def client(monkeypatch):
     from backend.main import app
     from backend.routers import webhooks
 
+    monkeypatch.setenv("ENABLE_LOCAL_SANDBOX", "1")
     monkeypatch.setattr(webhooks, "WEBHOOK_SECRET", "unit-test-secret")
     with TestClient(app) as test_client:
         yield test_client
