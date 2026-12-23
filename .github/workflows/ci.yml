@@ -63,3 +63,5 @@ jobs:
           trap 'kill $!' EXIT
           curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4199/ >/dev/null
           python tests/smoke.py
+          VITE_FIREBASE_API_KEY=fixture npm run build
+          python tests/merchant.py

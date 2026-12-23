@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 base = "http://127.0.0.1:4199"
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
-    for role in ("viewer", "operator"):
+    for role in ("viewer", "operator", "owner"):
         page = browser.new_page(viewport={"width": 390, "height": 820})
         page.set_default_timeout(4000)
 
@@ -17,6 +17,12 @@ with sync_playwright() as pw:
                 assert req.headers["authorization"] == "Bearer fixture"
                 if req.url.endswith("/me"):
                     return route.fulfill(json={"workspaceId": "demo", "role": role})
+                if req.url.endswith("/sandbox/events"):
+                    assert role == "owner" and req.post_data_json["amountPaise"] == 79900
+                    return route.fulfill(json={"outcome": "RESERVED"})
+                if req.url.endswith("/audit"):
+                    return route.fulfill(json={"items": [
+                        dict(transition="RESERVED", actor="merchant", at="2026-01-01T00:00:00Z")]})
                 if req.url.endswith("/reviews"):
                     assert req.headers["idempotency-key"]
                     assert req.post_data_json == {"reason": "Checked", "expectedVersion": 1}
@@ -36,6 +42,14 @@ with sync_playwright() as pw:
             if operation == "Create account":
                 page.get_by_text("Check your inbox").wait_for()
         page.get_by_text("₹799.00").wait_for()
+        button = page.get_by_text("Run ₹799 test")
+        if role == "owner":
+            button.click()
+            page.get_by_text("Reserved one check").wait_for()
+        else:
+            assert button.count() == 0
+        page.get_by_text("View history").click()
+        page.get_by_text("RESERVED · merchant").wait_for()
         if role == "viewer":
             assert page.get_by_label("Review note").count() == 0
         else:

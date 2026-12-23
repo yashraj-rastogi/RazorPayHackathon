@@ -75,6 +75,23 @@ export default function Merchant() {
     });
   }
 
+  async function simulate() {
+    const eventId = crypto.randomUUID();
+    const result = await api(session.token, 'sandbox/events', {
+      key: eventId, body: {eventId, invoiceId: 'demo799', amountPaise: 79900},
+    });
+    const {items} = await api(session.token, 'cases');
+    setSession(old => old && {...old, items, history: null});
+    setMessage(result.outcome === 'RESERVED'
+      ? 'Reserved one check for test-demo799. No payment was sent.'
+      : 'Recorded another event for test-demo799. No extra check was created.');
+  }
+
+  async function historyFor(id) {
+    const {items} = await api(session.token, 'cases/' + encodeURIComponent(id) + '/audit');
+    setSession(old => old && {...old, history: {id, items}});
+  }
+
   function save(event, item) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -87,7 +104,7 @@ export default function Merchant() {
       const result = await api(session.token, 'cases/' + encodeURIComponent(item.id) + '/reviews', command);
       setPending(null);
       form.reset();
-      setSession(old => old && {...old, items: old.items.map(row =>
+      setSession(old => old && {...old, history: null, items: old.items.map(row =>
         row.id === item.id ? {...row, version: result.version} : row)});
       setMessage('Review saved for ' + item.id + '. No payment or message was sent.');
     });
@@ -112,13 +129,25 @@ export default function Merchant() {
         <button className="btn" disabled={busy} onClick={() => run(async () => {
           const member = await api(session.token, 'me');
           const {items} = await api(session.token, 'cases');
-          setSession(old => old && {...old, member, items});
+          setSession(old => old && {...old, member, items, history: null});
           setPending(null);
         })}>Refresh</button>
+        {session.member.role === 'owner' && <button className="btn" disabled={busy}
+          onClick={() => run(simulate)}>Run ₹799 test</button>}
         <p>{session.items.length ? 'Cases · up to 50 records' : 'No cases in this workspace yet.'}</p>
         {session.items.map(item => <article key={item.id}>
           <h3>{item.id} · {item.status}</h3>
           <p>₹{(item.amountPaise / 100).toFixed(2)} · Version {item.version}</p>
+          <button className="btn" disabled={busy} onClick={() => run(() => historyFor(item.id))}>
+            View history
+          </button>
+          {session.history?.id === item.id && <section>
+            <h4>Recent activity</h4>
+            {!session.history.items.length && <p>No activity yet.</p>}
+            {session.history.items.map((entry, index) => <p key={index}>
+              {entry.transition} · {entry.actor} · {new Date(entry.at).toLocaleString()}
+            </p>)}
+          </section>}
           {['owner', 'operator'].includes(session.member.role) && <form onSubmit={e => save(e, item)}>
             <label>Review note<input required name="reason" minLength={3} maxLength={300} /></label>
             <button className="btn btn-primary" disabled={busy}>Save review</button>
