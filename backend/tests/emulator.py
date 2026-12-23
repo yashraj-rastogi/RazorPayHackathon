@@ -1,0 +1,85 @@
+"""Standalone local integration suite. No production client or real tokens."""
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from fastapi import HTTPException
+from google.cloud import firestore
+
+from backend.routers.merchant import accept_event, record_review, Review
+from backend.services.intake import InvoiceEvent, advance, check_one
+
+
+def main():
+    if os.environ.get("FIRESTORE_EMULATOR_HOST") != "127.0.0.1:8777":
+        raise RuntimeError("Requires local Firestore emulator")
+    db = firestore.Client(project="demo-revguard")
+    uid = uuid4().hex
+    root = db.collection("rgWorkspaces").document(uid)
+    member = db.collection("rgMembers").document(uid)
+    member.create({"workspaceId": uid, "role": "owner", "active": True})
+
+    def run(fn, *args):
+        return firestore.transactional(fn)(db.transaction(max_attempts=10), *args)
+
+    def deliver(key, amount=79900):
+        event = InvoiceEvent(eventId=key, invoiceId="inv1", amountPaise=amount)
+        return accept_event(db, uid, event, uuid4().hex)
+
+    with ThreadPoolExecutor(max_workers=50) as pool:
+        results = list(pool.map(deliver, ["same"] * 50))
+    assert all(result == {"caseId": "test-inv1", "outcome": "RESERVED"} for result in results)
+    assert deliver("second")["outcome"] == "ALREADY_TRACKED"
+    for key in ("same", "changed"):
+        try:
+            deliver(key, 1)
+        except HTTPException as exc:
+            assert exc.status_code == 409
+        else:
+            raise AssertionError("conflicting amount accepted")
+    for name, count in {"cases": 1, "events": 2, "actions": 1, "jobs": 1}.items():
+        assert len(list(root.collection(name).stream())) == count
+    case = root.collection("cases").document("test-inv1")
+    audit = case.collection("audit")
+    assert len(list(audit.stream())) == 2
+    job = next(root.collection("jobs").stream()).reference
+
+    def worker(*args):
+        return run(advance, root, job.id, *args)
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        leases = list(pool.map(lambda _: worker(), range(5)))
+    assert leases.count(None) == 4
+    first = next(filter(bool, leases))
+    past = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    job.update({"until": past})
+    second = worker()
+    assert second and not worker(first)
+    assert worker(second, False) == "READY"
+    assert not worker()
+    job.update({"due": past})
+    third = worker()
+    assert third and worker(third, False) == "REVIEW"
+    assert not worker()
+    for _ in range(2):
+        run(record_review, db, uid, case.id, "r"*16,
+            Review(expectedVersion=1, reason="checked"), uuid4().hex)
+    assert case.get().get("version") == 2
+    assert len(list(audit.stream())) == 8
+    another = InvoiceEvent(eventId="third", invoiceId="inv2", amountPaise=100)
+    accept_event(db, uid, another, uuid4().hex)
+    assert check_one(db, root, "test-inv2-check-1") == "DONE"
+    assert check_one(db, root, "test-inv2-check-1") is None
+    member.update({"role": "operator"})
+    try:
+        deliver("denied")
+    except HTTPException as exc:
+        assert exc.status_code == 403
+    else:
+        raise AssertionError("operator created event")
+    print("PASS: 50 deliveries, distinct event, conflicts, leases, retries, audit, roles")
+
+
+if __name__ == "__main__":
+    main()

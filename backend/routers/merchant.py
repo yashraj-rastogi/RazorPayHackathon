@@ -3,15 +3,17 @@ import os
 import re
 import time
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import Request as WebRequest, APIRouter, Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.auth.exceptions import InvalidValue
 from google.auth.transport.requests import Request
 from google.cloud import firestore
+from google.api_core.exceptions import AlreadyExists
 from google.oauth2.id_token import verify_firebase_token
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.db.firestore import get_db
+from backend.services import intake
 
 router = APIRouter(prefix="/api/v2", tags=["Merchant staging"])
 bearer = HTTPBearer(auto_error=False)
@@ -89,8 +91,7 @@ class Review(BaseModel):
     reason: str = Field(min_length=3, max_length=300)
 
 
-@firestore.transactional
-def record_review(tx, db, uid, case_id, key, body):
+def record_review(tx, db, uid, case_id, key, body, request_id):
     workspace, role = scope(db, uid, tx)
     if role == "viewer":
         raise HTTPException(403)
@@ -106,11 +107,43 @@ def record_review(tx, db, uid, case_id, key, body):
             raise HTTPException(409)
         tx.create(log, {**payload, "at": firestore.SERVER_TIMESTAMP})
         tx.update(doc.reference, {"version": body.expectedVersion + 1})
+        intake.audit(tx, doc.reference, "review-" + key, "REVIEW_SAVED", uid, request_id)
     return {"id": case_id, "version": body.expectedVersion + 1}
 
 
 @router.post("/cases/{case_id}/reviews")
-def review(case_id: str, body: Review, uid=Depends(identity),
+def review(request: WebRequest, case_id: str, body: Review, uid=Depends(identity),
            idempotency_key: str = Header(pattern=r"^[a-zA-Z0-9-]{16,64}$")):
     db = get_db()
-    return record_review(db.transaction(), db, uid, case_id, idempotency_key, body)
+    return firestore.transactional(record_review)(db.transaction(), db, uid, case_id, idempotency_key, body, request.state.request_id)
+
+
+def ingest(tx, db, uid, event, request_id, optimistic):
+    workspace, role = scope(db, uid, tx)
+    if role != "owner":
+        raise HTTPException(403)
+    return intake.reserve(tx, workspace, event, uid, request_id, optimistic)
+
+
+@router.post("/sandbox/events")
+def synthetic_event(event: intake.InvoiceEvent, request: WebRequest, uid=Depends(identity)):
+    return accept_event(get_db(), uid, event, request.state.request_id)
+
+
+def accept_event(db, uid, event, request_id):
+    # Avoid simultaneous lock upgrades on a missing invoice. The losing
+    # creates roll back atomically, then read the winning receipt or case.
+    try:
+        return firestore.transactional(ingest)(db.transaction(), db, uid, event, request_id, True)
+    except AlreadyExists:
+        return firestore.transactional(ingest)(db.transaction(), db, uid, event, request_id, False)
+
+
+@router.get("/cases/{case_id}/audit")
+def history(case_id: str, uid=Depends(identity)):
+    workspace, _ = scope(get_db(), uid)
+    case = case_ref(workspace, case_id).reference
+    rows = case.collection("audit").order_by("at", direction="DESCENDING").limit(50).stream()
+    return {"items": [{"transition": row.get("transition"), "at": row.get("at"),
+                       "actor": "system" if row.get("actor") == "worker" else "merchant"}
+                      for row in rows]}

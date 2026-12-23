@@ -24,6 +24,18 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pip check
       - run: python -m pytest -q
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test duplicate events and worker leases against local Firestore
+        run: |
+          curl -fsSL --retry 3 https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar -o /tmp/fire.jar
+          echo "9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d  /tmp/fire.jar" | sha256sum -c -
+          java -jar /tmp/fire.jar --host 127.0.0.1 --port 8777 >/tmp/fire.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl -sS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8777/ >/dev/null
+          FIRESTORE_EMULATOR_HOST=127.0.0.1:8777 python -m backend.tests.emulator
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10

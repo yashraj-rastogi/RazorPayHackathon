@@ -16,3 +16,9 @@ Use a dedicated Firebase staging project with synthetic cases only. Never connec
 5. For local browser verification build with `VITE_FIREBASE_API_KEY=fixture npm run build` from frontend, serve via `npm run preview -- --port 4199`, then run `python tests/merchant.py` with Playwright Chromium installed. Requests are intercepted. Never deploy the fixture build.
 
 The staging API accepts verified Firebase email/password ID tokens. It checks membership on every request. One membership per UID is supported. Signing out clears in-memory state. Tokens expire without refresh. Disabling a Firebase account alone does not invalidate an issued token immediately, so deactivate membership for immediate API denial. Owner and operator can append review notes. Viewer has read access. No note triggers outreach, settlement or approval. Only the first 50 cases are shown. No payment or messaging credentials are required.
+
+## Duplicate delivery exercise
+
+With an active owner account, open /merchant and select **Run ₹799 test** twice. Each click delivers a distinct synthetic event for the same invoice. Expect one case named test-demo799 and two entries in its history. Repeating an identical event ID through POST /api/v2/sandbox/events returns its original result. An example body is `{"invoiceId":"demo799","eventId":"example-1","amountPaise":79900}`. Changed amounts return 409. This route requires a verified owner token and has no provider connection.
+
+Each new invoice reserves one read-only check. Jobs stay queued on Vercel. The local emulator suite exercises the worker, expiry, retry backoff, exhaustion and completion. Run it with the Java emulator command and environment in .github/workflows/ci.yml. No composite index or hosted worker is needed at this stage. Reviews and accepted events append immutable audit entries via the server. The history endpoint returns the latest 50 transitions without private notes.

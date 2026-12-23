@@ -53,7 +53,7 @@ def store(monkeypatch):
     tx.create.side_effect = lambda ref, value: data.update({ref.path: value})
     tx.update.side_effect = lambda ref, value: data[ref.path].update(value)
     monkeypatch.setattr(m, "get_db", lambda: db)
-    monkeypatch.setattr(m, "record_review", m.record_review.to_wrap)
+    monkeypatch.setattr(m.firestore, "transactional", lambda fn: fn)
     return claims, data["rgMembers/user"], data
 
 
@@ -96,6 +96,6 @@ def test_review(store):
     assert client.post(path, headers=headers, json={**body, "workspaceId": "b"}).status_code == 422
     for _ in range(2):
         assert client.post(path, headers=headers, json=body).json()["version"] == 2
-    assert len(store[2]) == 4
+    assert len(store[2]) == 5
     assert client.post(path, headers=headers, json={**body, "reason": "different"}).status_code == 409
     assert client.post(path, headers={**headers, "Idempotency-Key": "b"*16}, json=body).status_code == 409

@@ -96,6 +96,7 @@ async def merchant_response(request: Request, call_next):
         return await call_next(request)
     from uuid import uuid4
     request_id = uuid4().hex
+    request.state.request_id = request_id
     try:
         response = await call_next(request)
     except Exception:
