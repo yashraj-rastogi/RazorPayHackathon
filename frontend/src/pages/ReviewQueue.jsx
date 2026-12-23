@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, formatRupees, confidenceColor } from '../api';
+import { sampleMode, api, formatRupees, confidenceColor } from '../api';
 
 export default function ReviewQueue() {
   const navigate = useNavigate();
   const [cases, setCases] = useState([]);
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionMsgs, setActionMsgs] = useState({});
 
   const [approvalModalCase, setApprovalModalCase] = useState(null);
-  const [targetPhone, setTargetPhone] = useState('+917355788131');
+  const [targetPhone, setTargetPhone] = useState('');
 
   const [revision, setRevision] = useState(0);
   const load = () => {
@@ -21,7 +22,7 @@ export default function ReviewQueue() {
     let active = true;
     api.getCases({ decision: 'QUEUE_FOR_REVIEW', limit: 100 })
       .then(d => { if (active) setCases(d.cases || []); })
-      .catch(console.error)
+      .catch(err => { if (active) setLoadError(err.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [revision]);
@@ -49,6 +50,13 @@ export default function ReviewQueue() {
       setMsg(caseId, '✗ ' + e.message);
     }
   };
+
+  if (loadError) return (
+    <div role="alert" className="card">
+      <p>{loadError}</p>
+      <button className="btn btn-ghost" onClick={() => window.location.reload()}>Retry</button>
+    </div>
+  );
 
   if (loading) {
     return (
@@ -173,12 +181,13 @@ export default function ReviewQueue() {
                     </span>
                   ) : (
                     <>
+                      {!sampleMode && <>
                       <button
                         className="btn btn-success"
                         style={{ fontSize: '11px', width: '100%' }}
                         onClick={() => {
                           setApprovalModalCase(c);
-                          setTargetPhone('+917355788131');
+                          setTargetPhone('');
                         }}
                       >
                         ✓ APPROVE RECOVERY
@@ -190,6 +199,7 @@ export default function ReviewQueue() {
                       >
                         ✗ SUPPRESS / BLOCK
                       </button>
+                      </>}
                       <button
                         className="btn btn-ghost"
                         style={{ fontSize: '11px', width: '100%' }}
@@ -207,7 +217,7 @@ export default function ReviewQueue() {
       )}
 
       {/* WhatsApp Outreach Dispatch Modal */}
-      {approvalModalCase && (
+      {!sampleMode && approvalModalCase && (
         <div className="modal-backdrop">
           <div className="modal-card" style={{ maxWidth: '520px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

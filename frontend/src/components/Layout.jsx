@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { api } from '../api';
+import { api, sampleMode } from '../api';
 
 const NAV_ITEMS = [
   { path: '/cockpit', label: 'Cockpit', icon: '⚡' },
@@ -56,7 +56,7 @@ export function Layout({ children }) {
         <div className="rail-footer">
           <div className="rail-footer-badge">
             <span className="rail-footer-pulse" />
-            <span>OPERATOR ACTIVE</span>
+            <span>{sampleMode ? 'SAMPLE DATA' : 'LOCAL SANDBOX'}</span>
           </div>
           <div>POLICY ENGINE // v1.0</div>
         </div>
@@ -78,6 +78,11 @@ export function Layout({ children }) {
       {/* Main Routed Content */}
       <main className="main-content fade-in">
         <div className="screen-container">
+          {sampleMode && (
+            <p role="status" style={{ background: '#fff2cc', color: '#172c51', padding: 12, marginBottom: 16 }}>
+              Read-only demo · Sample cases only. Payments and messages are disabled.
+            </p>
+          )}
           {children}
         </div>
       </main>

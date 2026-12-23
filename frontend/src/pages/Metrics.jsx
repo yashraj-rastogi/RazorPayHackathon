@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api';
+import { sampleMode, api } from '../api';
 
 export default function Metrics() {
   const [metrics, setMetrics] = useState(null);
@@ -22,6 +22,7 @@ export default function Metrics() {
     );
   }
 
+  if (error && sampleMode) return <p className="card">{error}</p>;
   if (error) {
     return (
       <div>

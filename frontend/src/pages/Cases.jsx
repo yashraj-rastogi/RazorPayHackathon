@@ -12,6 +12,7 @@ const POLICY_FILTERS = [
 export default function Cases() {
   const navigate = useNavigate();
   const [cases, setCases] = useState([]);
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(undefined);
 
@@ -19,10 +20,17 @@ export default function Cases() {
     let active = true;
     api.getCases({ decision: filter, limit: 100 })
       .then(d => { if (active) setCases(d.cases || []); })
-      .catch(console.error)
+      .catch(err => { if (active) setLoadError(err.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [filter]);
+
+  if (loadError) return (
+    <div role="alert" className="card">
+      <p>{loadError}</p>
+      <button className="btn btn-ghost" onClick={() => window.location.reload()}>Retry</button>
+    </div>
+  );
 
   if (loading) {
     return (

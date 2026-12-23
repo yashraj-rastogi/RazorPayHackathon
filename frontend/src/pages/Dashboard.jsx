@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, formatRupees } from '../api';
+import { sampleMode, api, formatRupees } from '../api';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis } from 'recharts';
 
 const BUCKET_COLORS = {
@@ -24,6 +24,7 @@ const BUCKET_LABELS = {
 export default function Dashboard() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
   const [seedMsg, setSeedMsg] = useState('');
@@ -31,7 +32,7 @@ export default function Dashboard() {
   const [pitchStep, setPitchStep] = useState(0);
   const [pitchData, setPitchData] = useState(null);
   const [pitchRunning, setPitchRunning] = useState(false);
-  const [demoPhone, setDemoPhone] = useState('+917355788131');
+  const [demoPhone, setDemoPhone] = useState('');
 
   const [revision, setRevision] = useState(0);
   const load = () => {
@@ -43,17 +44,18 @@ export default function Dashboard() {
     let active = true;
     api.getDashboard()
       .then(value => { if (active) setData(value); })
-      .catch(console.error)
+      .catch(err => { if (active) setLoadError(err.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [revision]);
 
   // Auto-refresh dashboard every 10 seconds for live demo
   useEffect(() => {
+    if (sampleMode) return;
     const interval = setInterval(() => {
       api.getDashboard()
         .then(setData)
-        .catch(console.error);
+        .catch(err => setLoadError(err.message));
     }, 10000);
     return () => clearInterval(interval);
   }, []);
@@ -71,6 +73,13 @@ export default function Dashboard() {
       setSeeding(false);
     }
   };
+
+  if (loadError) return (
+    <div role="alert" className="card">
+      <p>{loadError}</p>
+      <button className="btn btn-ghost" onClick={() => window.location.reload()}>Retry</button>
+    </div>
+  );
 
   if (loading) {
     return (
@@ -132,7 +141,7 @@ export default function Dashboard() {
   // Financial ARR & Churn Calculations
   const monthlyAtRisk = (data?.revenue_at_risk || 0) / 100;
   const annualizedRunRate = monthlyAtRisk * 12;
-  const currentRecoveryRate = data?.recovery_rate || 0.646;
+  const currentRecoveryRate = data?.recovery_rate ?? 0;
   const projectedArrSaved = Math.round(annualizedRunRate * currentRecoveryRate);
   const projectedChurnReduction = (currentRecoveryRate * 0.22 * 100).toFixed(1); // 22% of total churn is involuntary
 
@@ -142,7 +151,7 @@ export default function Dashboard() {
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
         <div>
           <h2>Telemetry & Recovery Cockpit</h2>
-          <p>Live Firestore event stream · Deterministic policy verification</p>
+          <p>{sampleMode ? 'Sample renewal outcomes' : 'Firestore recovery summary'}</p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           {seedMsg && (
@@ -159,17 +168,17 @@ export default function Dashboard() {
               {seedMsg}
             </span>
           )}
-          <button
+          {!sampleMode && <button
             className="btn btn-warning"
             style={{ fontWeight: '800', letterSpacing: '0.05em' }}
             onClick={handleRunPitchDemo}
           >
-            ▶ 60-SEC JUDGE DEMO
-          </button>
+            ▶ RUN LOCAL SCENARIO
+          </button>}
           <button className="btn btn-ghost" onClick={load}>↻ REFRESH</button>
-          <button className="btn btn-primary" onClick={handleSeed} disabled={seeding}>
+          {!sampleMode && <button className="btn btn-primary" onClick={handleSeed} disabled={seeding}>
             {seeding ? 'SEEDING DATABASE...' : '⚡ SEED DEMO TELEMETRY'}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -451,7 +460,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Failure Injection Hardware Panel */}
+      {!sampleMode && (
       <div className="card">
         <div className="section-title">
           <span>🛠</span>
@@ -479,8 +488,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* 1-Click Judge Pitch Walkthrough Modal */}
-      {pitchOpen && (
+      )}
+      {!sampleMode && pitchOpen && (
         <div className="modal-backdrop">
           <div className="modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

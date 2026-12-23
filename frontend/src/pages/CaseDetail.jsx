@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { api, formatRupees, formatDate, policyBadgeClass, statusBadgeClass, confidenceColor } from '../api';
+import { sampleMode, api, formatRupees, formatDate, policyBadgeClass, statusBadgeClass, confidenceColor } from '../api';
 
 function PolicyChecklist({ policy }) {
   if (!policy) return null;
@@ -146,7 +146,7 @@ function MessagePreview({ caseId }) {
     return (
       <div className="empty-state">
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }}>
-          NO OUTREACH DISPATCHED YET. TRIGGER RECOVERY TO GENERATE SECURE LINK.
+          {sampleMode ? 'No messages are sent in this demo.' : 'No outreach recorded.'}
         </p>
       </div>
     );
@@ -241,12 +241,13 @@ function CaseView({ caseId }) {
   const navigate = useNavigate();
   const [detail, setDetail] = useState(null);
   const [audit, setAudit] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionMsg, setActionMsg] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
   const [dispatchType, setDispatchType] = useState('recover');
-  const [targetPhone, setTargetPhone] = useState('+917355788131');
+  const [targetPhone, setTargetPhone] = useState('');
 
   const [revision, setRevision] = useState(0);
   const load = () => {
@@ -266,7 +267,7 @@ function CaseView({ caseId }) {
       })
       .catch(err => {
         console.error(err);
-        if (active) setDetail(null);
+        if (active) setLoadError(err.message);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -304,6 +305,13 @@ function CaseView({ caseId }) {
       setActionMsg('✗ ' + e.message);
     }
   };
+
+  if (loadError) return (
+    <div role="alert" className="card">
+      <p>{loadError}</p>
+      <button className="btn btn-ghost" onClick={() => window.location.reload()}>Retry</button>
+    </div>
+  );
 
   if (loading) {
     return (
@@ -368,7 +376,7 @@ function CaseView({ caseId }) {
             </span>
           )}
 
-          {policy.decision === 'AUTO' && !['RECOVERED', 'CLOSED', 'ACTION_SENT'].includes(c.status) && (
+          {!sampleMode && policy.decision === 'AUTO' && !['RECOVERED', 'CLOSED', 'ACTION_SENT'].includes(c.status) && (
             <button
               className="btn btn-primary"
               onClick={() => {
@@ -380,7 +388,7 @@ function CaseView({ caseId }) {
             </button>
           )}
 
-          {(c.status === 'QUEUED_FOR_REVIEW' || policy.decision === 'QUEUE_FOR_REVIEW') && (
+          {!sampleMode && (c.status === 'QUEUED_FOR_REVIEW' || policy.decision === 'QUEUE_FOR_REVIEW') && (
             <>
               <button
                 className="btn btn-success"
@@ -674,7 +682,7 @@ function CaseView({ caseId }) {
       )}
 
       {/* WhatsApp Outreach Dispatch Modal */}
-      {dispatchModalOpen && (
+      {!sampleMode && dispatchModalOpen && (
         <div className="modal-backdrop">
           <div className="modal-card" style={{ maxWidth: '520px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
