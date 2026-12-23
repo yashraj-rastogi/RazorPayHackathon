@@ -34,6 +34,7 @@ export default function LandingPage() {
           </nav>
 
           <div className="landing-nav-actions">
+            {import.meta.env.VITE_FIREBASE_API_KEY && <button className="nav-link-btn" onClick={() => navigate("/merchant")}>Merchant sign in</button>}
             <button className="btn btn-primary" onClick={() => navigate('/cockpit')}>
               Launch Cockpit ⚡
             </button>

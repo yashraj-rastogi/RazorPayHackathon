@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:4199"
 ROUTES = {
+    "/merchant": "Merchant workspace",
     "/": "Inspect sample case",
     "/docs": "System Architecture",
     "/dashboard": "Sample renewal outcomes",
@@ -38,7 +39,7 @@ def check_viewport(browser, width):
         page.goto(BASE + path)
         page.get_by_text(label, exact=False).first.wait_for(timeout=5000)
         body = page.locator("body").inner_text()
-        assert path == "/" or "Read-only demo" in body, path
+        assert path in ("/", "/merchant") or "Read-only demo" in body, path
         assert "APPROVE RECOVERY" not in body and "SEED DEMO TELEMETRY" not in body
         if path == "/cases/demo-799":
             page.get_by_text("Audit Trail (3)", exact=True).click(timeout=5000)

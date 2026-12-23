@@ -1,0 +1,48 @@
+"""Run against a preview built with VITE_FIREBASE_API_KEY=fixture."""
+import os
+from playwright.sync_api import sync_playwright
+
+base = "http://127.0.0.1:4199"
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
+    for role in ("viewer", "operator"):
+        page = browser.new_page(viewport={"width": 390, "height": 820})
+        page.set_default_timeout(4000)
+
+        def respond(route):
+            req = route.request
+            if req.url.startswith("https://identitytoolkit.googleapis.com/"):
+                return route.fulfill(json={"idToken": "fixture", "expiresIn": "3600"})
+            if req.url.startswith(base + "/api/"):
+                assert req.headers["authorization"] == "Bearer fixture"
+                if req.url.endswith("/me"):
+                    return route.fulfill(json={"workspaceId": "demo", "role": role})
+                if req.url.endswith("/reviews"):
+                    assert req.headers["idempotency-key"]
+                    assert req.post_data_json == {"reason": "Checked", "expectedVersion": 1}
+                    return route.fulfill(json={"version": 2})
+                return route.fulfill(json={"items": [
+                    dict(id="sample", version=1, amountPaise=79900, status="OPEN")]})
+            if req.url.startswith(base + "/"):
+                return route.continue_()
+            route.abort()
+
+        page.route("**/*", respond)
+        page.goto(base + "/merchant")
+        for operation in ("Create account", "Sign in"):
+            page.get_by_label("Email", exact=True).fill("fixture@example.org")
+            page.get_by_label("Password").fill("fixture-only")
+            page.get_by_role("button", name=operation, exact=True).click()
+            if operation == "Create account":
+                page.get_by_text("Check your inbox").wait_for()
+        page.get_by_text("₹799.00").wait_for()
+        if role == "viewer":
+            assert page.get_by_label("Review note").count() == 0
+        else:
+            page.get_by_label("Review note").fill("Checked")
+            page.get_by_text("Save review").click()
+            page.get_by_text("Review saved").wait_for()
+        page.get_by_text("Sign out").click()
+        page.get_by_label("Password").wait_for()
+        page.close()
+    browser.close()

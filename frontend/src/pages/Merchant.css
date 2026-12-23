@@ -1,0 +1,7 @@
+.merchant { margin: 6vh auto; max-width: 40rem; padding: 1.5rem; overflow-wrap: anywhere; }
+.merchant :is(h1,h2,h3,p) { margin: 1rem 0; line-height: 1.3; }
+.merchant :is(article,form) { display: grid; gap: 1rem; margin: 1rem 0; }
+.merchant article { border-top: 2px solid currentColor; padding-top: 1rem; }
+.merchant input { display: block; width: 100%; min-width: 0; padding: .85rem; margin-top: .5rem; border: 2px solid; font: inherit; background: white; color: #161616; }
+.merchant button { margin-right: .4rem; }
+.merchant [role=status]:not(:empty) { border-left: 4px solid #dd8719; padding: .8rem; }

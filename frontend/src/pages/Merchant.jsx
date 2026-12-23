@@ -1,0 +1,129 @@
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import './Merchant.css';
+
+const key = import.meta.env.VITE_FIREBASE_API_KEY;
+
+async function firebase(action, data) {
+  const res = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:' + action +
+    '?key=' + encodeURIComponent(key), {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error('Check your email and password or try again later.');
+  return res.json();
+}
+
+async function api(token, path, command) {
+  const headers = {Authorization: 'Bearer ' + token};
+  const options = {headers, cache: 'no-store'};
+  if (command) {
+    headers['Content-Type'] = 'application/json';
+    headers['Idempotency-Key'] = command.key;
+    options.method = 'POST';
+    options.body = JSON.stringify(command.body);
+  }
+  const res = await fetch('/api/v2/' + path, options);
+  if (!res.ok) throw new Error(({
+    401: 'Session expired. Sign in again.',
+    403: 'Verify your email and ask the workspace owner to activate your membership.',
+    409: 'Case changed. Refresh before saving.',
+  })[res.status] || 'Workspace unavailable. Please try again.');
+  return res.json();
+}
+
+export default function Merchant() {
+  const [session, setSession] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState(null);
+
+  useEffect(() => {
+    if (!session) return;
+    const timeout = setTimeout(() => {
+      setSession(null);
+      setPending(null);
+      setMessage('Session expired. Sign in again.');
+    }, Math.max(0, session.until - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [session]);
+
+  async function run(action) {
+    setBusy(true);
+    setMessage('');
+    try { await action(); }
+    catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+
+  function login(event) {
+    event.preventDefault();
+    const signup = event.nativeEvent.submitter?.value === 'register';
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    form.elements.password.value = '';
+    run(async () => {
+      const {idToken, expiresIn} = await firebase(signup ? 'signUp' : 'signInWithPassword',
+        {...data, returnSecureToken: true});
+      if (signup || event.nativeEvent.submitter?.value === 'resend') {
+        await firebase('sendOobCode', {idToken, requestType: 'VERIFY_EMAIL'});
+        setMessage('Check your inbox to verify your email, then sign in after workspace activation.');
+        return;
+      }
+      const member = await api(idToken, 'me');
+      const {items} = await api(idToken, 'cases');
+      setSession({member, items, token: idToken, until: Date.now() + Number(expiresIn) * 1000});
+    });
+  }
+
+  function save(event, item) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const reason = form.elements.reason.value.trim();
+    if (reason.length < 3) return setMessage('Enter at least three characters.');
+    const command = pending?.id === item.id && pending.body.reason === reason ? pending :
+      {id: item.id, key: crypto.randomUUID(), body: {reason, expectedVersion: item.version}};
+    setPending(command);
+    run(async () => {
+      const result = await api(session.token, 'cases/' + encodeURIComponent(item.id) + '/reviews', command);
+      setPending(null);
+      form.reset();
+      setSession(old => old && {...old, items: old.items.map(row =>
+        row.id === item.id ? {...row, version: result.version} : row)});
+      setMessage('Review saved for ' + item.id + '. No payment or message was sent.');
+    });
+  }
+
+  return <main className="merchant">
+    <Link to="/">← RevGuard</Link>
+    <h1>Merchant workspace</h1>
+    <p>Staging · Test data only</p>
+    <p role="status">{message}</p>
+    {!key ? <p>Merchant access is disabled here. <Link to="/cockpit">Read-only demo</Link></p> :
+      !session ? <form onSubmit={login}>
+        <label>Email<input required type="email" name="email" autoComplete="email" /></label>
+        <label>Password<input required type="password" name="password" autoComplete="current-password" /></label>
+        <button className="btn btn-primary" disabled={busy}>Sign in</button>
+        <button className="btn" disabled={busy} value="register">Create account</button>
+        <button className="btn" disabled={busy} value="resend">Resend verification</button>
+        <p>Registration requires email verification and workspace activation by an administrator.</p>
+      </form> : <>
+        <h2>{session.member.workspaceId} · {session.member.role}</h2>
+        <button className="btn" disabled={busy} onClick={() => location.reload()}>Sign out</button>
+        <button className="btn" disabled={busy} onClick={() => run(async () => {
+          const member = await api(session.token, 'me');
+          const {items} = await api(session.token, 'cases');
+          setSession(old => old && {...old, member, items});
+          setPending(null);
+        })}>Refresh</button>
+        <p>{session.items.length ? 'Cases · up to 50 records' : 'No cases in this workspace yet.'}</p>
+        {session.items.map(item => <article key={item.id}>
+          <h3>{item.id} · {item.status}</h3>
+          <p>₹{(item.amountPaise / 100).toFixed(2)} · Version {item.version}</p>
+          {['owner', 'operator'].includes(session.member.role) && <form onSubmit={e => save(e, item)}>
+            <label>Review note<input required name="reason" minLength={3} maxLength={300} /></label>
+            <button className="btn btn-primary" disabled={busy}>Save review</button>
+          </form>}
+        </article>)}
+      </>}
+  </main>;
+}

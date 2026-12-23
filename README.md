@@ -245,3 +245,7 @@ Key engineering decisions:
 - Multi-merchant support with per-merchant policy overrides
 - Retry scheduling for UNKNOWN action states
 - A/B testing of recovery message templates
+
+## Merchant staging
+
+See [Firebase setup and verification](docs/MERCHANT_STAGING.md) for the isolated /merchant preview.
