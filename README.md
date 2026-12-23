@@ -159,14 +159,38 @@ both installs in fresh environments.
 
 ---
 
-## ngrok Setup (for Webhook Testing)
+## Deployment and local testing
 
-```bash
-ngrok http 8000
-# Copy the https URL → set as Razorpay webhook URL in Test Mode dashboard
-# Webhook endpoint: https://<your-ngrok-id>.ngrok.io/api/v1/webhooks/razorpay
-# Set RAZORPAY_WEBHOOK_SECRET in .env to match Razorpay dashboard setting
-```
+Production builds and the default development UI show three synthetic cases.
+Open `/cases/demo-799` to inspect the review decision, then select Audit Trail.
+No credentials are required. This is a read-only preview. The interactive demo
+and authenticated merchant workspace are planned separately.
+
+| Path | Expected response |
+| --- | --- |
+| /docs | React product guide, including on a direct reload |
+| /api/docs | FastAPI Swagger UI |
+| /api/openapi.json | API schema |
+| /api/health or /health | 200 when FastAPI responds, without touching Firestore |
+| /api/ready | 200 after a successful Firestore read or 503 when unavailable |
+| /api/v1/* | Operational routes disabled by default, including webhooks |
+
+Readiness checks the database only. A 503 is expected on a demo-only deployment
+without Firebase credentials. Do not provision production secrets for a preview.
+The probe reads one document per call. Use sparingly.
+
+To exercise legacy routes, use a dedicated local emulator or disposable test
+project, mock messaging and test provider credentials. On the backend set
+`APP_ENV=development` and `ENABLE_LOCAL_SANDBOX=1`. Set `VITE_LOCAL_SANDBOX=1`
+in frontend/.env and restart both servers. Bind only to loopback. Never expose
+this unauthenticated development server through a tunnel. Production builds
+ignore the frontend switch. Vercel preview and production runtimes deny
+operational endpoints even if local opt-in is accidentally enabled.
+
+Local seeding accepts 1–250 generated events per request. The generator ships
+without the pre-generated data files. The root POST alias has been removed.
+Provider callbacks must stay disabled on hosted deployments until verified
+merchant mapping, consent and authentication are implemented.
 
 ---
 
@@ -190,7 +214,7 @@ ngrok http 8000
 | POST | `/api/v1/webhooks/razorpay` | Razorpay webhook receiver |
 | POST | `/api/v1/webhooks/twilio-reply` | Inbound WhatsApp reply handler |
 
-Full interactive docs at: `http://localhost:8000/docs`
+Full interactive docs at: `http://localhost:8000/api/docs`
 
 ---
 

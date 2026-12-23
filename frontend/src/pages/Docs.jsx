@@ -1,3 +1,4 @@
+import { sampleMode } from '../api';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -36,7 +37,7 @@ export default function Docs() {
 
       {/* Interactive Tabs Bar */}
       <div className="docs-tab-bar">
-        {TABS.map(tab => (
+        {TABS.filter(tab => !sampleMode || tab.id !== 'evaluator-guide').map(tab => (
           <button
             key={tab.id}
             className={`docs-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
@@ -219,7 +220,7 @@ export default function Docs() {
             <div className="docs-check-item">
               <span className="check-icon">✓</span>
               <div>
-                <strong>48/48 Automated Tests Passing:</strong> The complete test suite exercises policy rules, risk classification, webhook handling, and Twilio dispatch with zero mock failures.
+                <strong>Automated tests:</strong> The offline suite covers policy decisions, diagnosis, webhook handling and deployment safeguards.
               </div>
             </div>
           </div>

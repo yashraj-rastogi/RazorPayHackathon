@@ -1,18 +1,29 @@
-const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '');
+import { sampleApi } from './sample';
+
+export const sampleMode = import.meta.env.PROD || import.meta.env.VITE_LOCAL_SANDBOX !== '1';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 async function apiFetch(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options,
-  });
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(err.detail || err.error?.message || 'API error');
+  let response;
+  try {
+    response = await fetch(API_BASE + path, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...options.headers },
+      signal: AbortSignal.timeout(30000),
+    });
+  } catch {
+    throw new Error('API unreachable. Check the local server before retrying.');
   }
-  return response.json();
+  if (response.status === 403) throw new Error('Local sandbox is disabled. Check ENABLE_LOCAL_SANDBOX.');
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('Unexpected API response. Check the API URL and routing.');
+  }
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.detail || 'Request failed.');
+  return result;
 }
 
-export const api = {
+export const api = sampleMode ? sampleApi : {
   getDashboard: () => apiFetch('/api/v1/dashboard/summary'),
   getCases: (params = {}) => {
     const q = new URLSearchParams();

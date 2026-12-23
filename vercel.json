@@ -1,11 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "cd frontend && npm install && npm run build",
+  "buildCommand": "cd frontend && npm ci && npm run build",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.py": {
-      "excludeFiles": "{frontend/**,backend/tests/**,docs/**,data/**,evaluation/**,*.json}"
+      "excludeFiles": "{frontend/**,backend/tests/**,docs/**,data/generated/**,evaluation/**,*.json}"
     }
   },
   "rewrites": [
@@ -14,16 +14,8 @@
       "destination": "/api/index.py"
     },
     {
-      "source": "/docs",
+      "source": "/health",
       "destination": "/api/index.py"
-    },
-    {
-      "source": "/openapi.json",
-      "destination": "/api/index.py"
-    },
-    {
-      "source": "/((?!api|docs|openapi.json).*\\..*)",
-      "destination": "/$1"
     },
     {
       "source": "/(.*)",

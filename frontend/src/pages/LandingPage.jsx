@@ -1,3 +1,4 @@
+import { sampleMode } from '../api';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -309,7 +310,15 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Live Judge Evaluation Guide */}
+      {sampleMode ? (
+        <section className="landing-section">
+          <div className="judge-box">
+            <h3 className="judge-title">Explore a failed ₹799 renewal</h3>
+            <p className="judge-desc">Inspect the policy decision and audit trail using sample data. No sign-in or phone number required.</p>
+            <button className="btn btn-primary" onClick={() => navigate('/cases/demo-799')}>Inspect sample case</button>
+          </div>
+        </section>
+      ) : (
       <section className="landing-section">
         <div className="landing-container">
           <div className="judge-box">
@@ -358,7 +367,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Landing Footer */}
+      )}
       <footer className="landing-footer">
         <div className="landing-container landing-footer-inner">
           <div className="footer-left">
@@ -381,7 +390,7 @@ export default function LandingPage() {
         </div>
         <div className="landing-container footer-sub">
           <span>Razorpay BUILDATHON 2026 // Production MVP</span>
-          <span>Bounded Autonomy Engine v1.0 // 48 Passing Tests</span>
+          <span>RevGuard · Recurring payment recovery</span>
         </div>
       </footer>
     </div>

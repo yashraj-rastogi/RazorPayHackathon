@@ -1,61 +1,87 @@
-"""
-RevGuard — FastAPI Application Entry Point.
-"""
+"""Public diagnostics and explicitly local-only v1 operations."""
+import os
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend import config
-from backend.routers import events, cases, dashboard, webhooks, metrics, simulate
+from backend.db import firestore
+from backend.routers import cases, dashboard, events, metrics, simulate, webhooks
 
 app = FastAPI(
     title="RevGuard API",
-    description="AI-powered recovery controller for failed recurring payments.",
+    description="Recovery operations require an explicitly enabled local sandbox.",
     version="1.0.0",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    swagger_ui_oauth2_redirect_url="/api/docs/oauth2-redirect",
+    redoc_url=None,
 )
 
-# ─── CORS ─────────────────────────────────────────────────────────
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=config.CORS_ORIGINS,
-    allow_origin_regex=r"https://.*\.vercel\.app|http://localhost(:\d+)?",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[origin.strip() for origin in config.CORS_ORIGINS],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
-# ─── Routers ──────────────────────────────────────────────────────
-app.include_router(events.router)
-app.include_router(cases.router)
-app.include_router(dashboard.router)
-app.include_router(webhooks.router)
-app.include_router(metrics.router)
-app.include_router(simulate.router)
+
+def require_sandbox():
+    # Until tenant auth lands, neither previews nor production may use legacy data.
+    if (config.APP_ENV != "development" or os.getenv("ENABLE_LOCAL_SANDBOX") != "1"
+            or os.getenv("VERCEL") or os.getenv("VERCEL_ENV")):
+        raise HTTPException(403, "Local sandbox only.")
 
 
-@app.get("/health")
+for router in (events, cases, dashboard, webhooks, metrics, simulate):
+    app.include_router(router.router, dependencies=[Depends(require_sandbox)])
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    # Older handlers can include provider responses in exception details.
+    messages = {
+        400: "Request could not be processed.",
+        403: "Local sandbox only.",
+        404: "Requested resource not found.",
+        405: "Method not allowed.",
+        409: "State changed. Refresh and retry.",
+    }
+    return JSONResponse({"detail": messages.get(exc.status_code, "Request failed.")},
+                        status_code=exc.status_code, headers=exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request: Request, exc: RequestValidationError):
+    return JSONResponse({"detail": "Invalid request data."}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def unavailable(request: Request, exc: Exception):
+    return JSONResponse({"detail": "Service unavailable."}, status_code=503)
+
+
+@app.get("/health", include_in_schema=False)
+@app.get("/api/health")
 async def health():
     return {"status": "ok", "service": "revguard-api"}
 
 
-from fastapi import Request
-from backend.routers.webhooks import twilio_reply_webhook
-
-
-@app.get("/")
-async def root():
-    return {
-        "service": "RevGuard",
-        "version": "1.0.0",
-        "docs": "/docs",
-    }
-
-
-@app.post("/")
-async def root_post_handler(request: Request):
-    """
-    Handle POST / directly.
-    If Twilio sends webhook to the root ngrok URL instead of /api/v1/webhooks/twilio-reply,
-    delegate directly to twilio_reply_webhook so inbound replies are never lost.
-    """
-    return await twilio_reply_webhook(request)
+@app.get("/api/ready")
+def readiness():
+    """Check Firestore access only. An absent probe document is a valid read."""
+    headers = {"Cache-Control": "no-store"}
+    try:
+        configured = any(os.getenv(key) for key in (
+            "FIREBASE_CREDENTIALS_JSON", "FIREBASE_SERVICE_ACCOUNT_KEY",
+            "GOOGLE_APPLICATION_CREDENTIALS", "FIRESTORE_EMULATOR_HOST",
+        ))
+        if not configured:
+            return JSONResponse({"status": "not_ready"}, status_code=503, headers=headers)
+        firestore.get_db().collection("_health").document("probe").get(timeout=2, retry=None)
+    except Exception:
+        return JSONResponse({"status": "not_ready"}, status_code=503, headers=headers)
+    return JSONResponse({"status": "ready"}, headers=headers)
