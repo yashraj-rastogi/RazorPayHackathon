@@ -7,12 +7,7 @@ Run: pytest backend/tests/test_diagnosis.py -v
 
 import pytest
 from unittest.mock import patch, MagicMock
-import sys
 
-# Patch firebase before imports
-sys.modules['firebase_admin'] = MagicMock()
-sys.modules['firebase_admin.credentials'] = MagicMock()
-sys.modules['firebase_admin.firestore'] = MagicMock()
 
 from backend.models.event import NormalizedRevenueEvent
 from backend.models.case import DiagnosisBucket, DiagnosisMethod

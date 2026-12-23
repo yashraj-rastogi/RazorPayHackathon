@@ -10,12 +10,8 @@ Run: pytest backend/tests/test_idempotency.py -v
 """
 
 import pytest
-from unittest.mock import patch, MagicMock, call
-import sys
+from unittest.mock import patch
 
-sys.modules['firebase_admin'] = MagicMock()
-sys.modules['firebase_admin.credentials'] = MagicMock()
-sys.modules['firebase_admin.firestore'] = MagicMock()
 
 from backend.models.event import NormalizedRevenueEvent
 from backend.models.case import CaseStatus
@@ -49,7 +45,7 @@ class TestDuplicateEventIngestion:
 
         with patch("backend.services.ingestion.get_document") as mock_get, \
              patch("backend.services.ingestion.set_document") as mock_set, \
-             patch("backend.services.audit.write_audit"):
+             patch("backend.services.ingestion.write_audit"):
 
             # Return existing event on first call, then existing case on second call
             mock_get.side_effect = [existing_doc, existing_case_doc]
@@ -65,7 +61,7 @@ class TestDuplicateEventIngestion:
 
         with patch("backend.services.ingestion.get_document", return_value=existing_doc), \
              patch("backend.services.ingestion.set_document") as mock_set, \
-             patch("backend.services.audit.write_audit"):
+             patch("backend.services.ingestion.write_audit"):
             from backend.services.ingestion import ingest_event
             ingest_event(event)
 
@@ -116,7 +112,7 @@ class TestRecoveryIdempotency:
         with patch("backend.services.recovery.get_document") as mock_get, \
              patch("backend.services.recovery.query_collection") as mock_query, \
              patch("backend.providers.razorpay.RazorpayProvider") as mock_rp, \
-             patch("backend.services.audit.write_audit"):
+             patch("backend.services.recovery.write_audit"):
 
             mock_get.side_effect = lambda col, doc_id: (
                 mock_case if col == "recovery_cases"
