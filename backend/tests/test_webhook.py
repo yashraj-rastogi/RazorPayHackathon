@@ -14,12 +14,8 @@ import json
 import hmac
 import hashlib
 import pytest
-from unittest.mock import patch, MagicMock
-import sys
+from unittest.mock import patch
 
-sys.modules['firebase_admin'] = MagicMock()
-sys.modules['firebase_admin.credentials'] = MagicMock()
-sys.modules['firebase_admin.firestore'] = MagicMock()
 
 from fastapi.testclient import TestClient
 
@@ -43,11 +39,24 @@ def make_signature(payload_bytes: bytes, secret: str) -> str:
 
 
 @pytest.fixture
-def client():
-    with patch("backend.db.firestore.get_db"), \
-         patch("backend.services.audit.write_audit"):
-        from backend.main import app
-        return TestClient(app)
+def client(monkeypatch):
+    from backend.main import app
+    from backend.routers import webhooks
+
+    monkeypatch.setattr(webhooks, "WEBHOOK_SECRET", "unit-test-secret")
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_twilio_empty_form_acknowledged(client):
+    response = client.post("/api/v1/webhooks/twilio-reply", data={"Body": ""})
+    assert response.status_code == 200
+    assert "<Response" in response.text
+
+
+def test_health_does_not_touch_database(client, firestore_client):
+    assert client.get("/health").json()["status"] == "ok"
+    firestore_client.collection.assert_not_called()
 
 
 class TestWebhookSignature:
@@ -61,9 +70,7 @@ class TestWebhookSignature:
                 "X-Razorpay-Signature": "invalid_signature_here",
             },
         )
-        # Note: if WEBHOOK_SECRET is not set, signature check is skipped in dev
-        # With secret set, this should return 400
-        assert response.status_code in (200, 400)  # Dev allows through
+        assert response.status_code == 400
 
     def test_valid_signature_accepted(self, client):
         """With correct signature, webhook is accepted."""
@@ -88,7 +95,7 @@ class TestPaymentLinkPaid:
     def test_unknown_plink_returns_200_no_crash(self, client):
         """Unknown plink ID → warning logged, 200 returned, no crash."""
         with patch("backend.routers.webhooks._verify_signature", return_value=True), \
-             patch("backend.db.firestore.query_collection", return_value=[]):
+             patch("backend.routers.webhooks.query_collection", return_value=[]):
             payload = json.dumps(make_payload("plink_unknown_999")).encode()
             response = client.post(
                 "/api/v1/webhooks/razorpay",
@@ -113,7 +120,7 @@ class TestPaymentLinkPaid:
              patch("backend.routers.webhooks.query_collection", return_value=[mock_action]), \
              patch("backend.routers.webhooks.update_document") as mock_update, \
              patch("backend.db.firestore.get_document", return_value=mock_case), \
-             patch("backend.services.audit.write_audit"):
+             patch("backend.routers.webhooks.write_audit"):
             payload = json.dumps(make_payload("plink_001")).encode()
             response = client.post(
                 "/api/v1/webhooks/razorpay",
@@ -136,9 +143,9 @@ class TestPaymentLinkPaid:
         mock_case = {"status": "RECOVERED", "case_id": "case_001"}
 
         with patch("backend.routers.webhooks._verify_signature", return_value=True), \
-             patch("backend.db.firestore.query_collection", return_value=[mock_action]), \
+             patch("backend.routers.webhooks.query_collection", return_value=[mock_action]), \
              patch("backend.db.firestore.get_document", return_value=mock_case), \
-             patch("backend.db.firestore.update_document") as mock_update:
+             patch("backend.routers.webhooks.update_document") as mock_update:
             payload = json.dumps(make_payload("plink_001")).encode()
             response = client.post(
                 "/api/v1/webhooks/razorpay",
@@ -172,7 +179,7 @@ class TestTwilioReplyWebhook:
              patch("backend.services.recovery.get_document", side_effect=[mock_customer, mock_case]), \
              patch("backend.services.recovery.update_document") as mock_update, \
              patch("backend.services.recovery.set_document"), \
-             patch("backend.services.audit.write_audit"):
+             patch("backend.services.recovery.write_audit"):
             response = client.post(
                 "/api/v1/webhooks/twilio-reply",
                 data={"From": "whatsapp:+919876543210", "Body": "1"},
@@ -190,7 +197,7 @@ class TestTwilioReplyWebhook:
              patch("backend.services.recovery.get_document", side_effect=[mock_customer, mock_case]), \
              patch("backend.services.recovery.update_document") as mock_update, \
              patch("backend.services.recovery.set_document"), \
-             patch("backend.services.audit.write_audit"):
+             patch("backend.services.recovery.write_audit"):
             response = client.post(
                 "/api/v1/webhooks/twilio-reply",
                 data={"From": "whatsapp:+919876543210", "Body": "2"},

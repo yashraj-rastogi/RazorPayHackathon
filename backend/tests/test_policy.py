@@ -6,16 +6,7 @@ Run: pytest backend/tests/test_policy.py -v
 """
 
 import pytest
-from unittest.mock import patch
 
-# Temporarily patch Firestore to avoid real DB calls during unit tests
-import sys
-from unittest.mock import MagicMock
-
-# Patch firestore before imports
-sys.modules['firebase_admin'] = MagicMock()
-sys.modules['firebase_admin.credentials'] = MagicMock()
-sys.modules['firebase_admin.firestore'] = MagicMock()
 
 from backend.models.case import (
     RecoveryCase, DiagnosisResult, DiagnosisBucket, DiagnosisMethod, PolicyDecisionType
