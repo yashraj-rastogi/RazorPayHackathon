@@ -96,7 +96,7 @@ with sync_playwright() as pw:
         page.get_by_text("Load more cases").click()
         page.get_by_role("button", name="Inspect second").click()
         page.get_by_text("Payment recorded. No reminder needed.").wait_for()
-        page.get_by_text("Paid", exact=True).wait_for()
+        page.locator("tbody").get_by_text("Paid", exact=True).wait_for()
         assert page.get_by_text("Load more cases").count() == 0
         page.get_by_text("Sign out").click()
         page.get_by_label("Password").wait_for()
