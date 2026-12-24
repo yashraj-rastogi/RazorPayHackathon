@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: revguard-test-receiver
+    runtime: python
+    branch: development/merchant-workspaces
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r backend/requirements.txt
+    startCommand: python -m uvicorn backend.receiver:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: APP_ENV
+        value: staging
+      - key: FIRESTORE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: RG_TEST_WORKSPACE
+        value: demoA
+      - key: RG_TEST_ACCOUNT_ID
+        sync: false
+      - key: RG_TEST_KEY_ID
+        sync: false
+      - key: RG_TEST_KEY_SECRET
+        sync: false
+      - key: RG_TEST_WEBHOOK_SECRET
+        sync: false

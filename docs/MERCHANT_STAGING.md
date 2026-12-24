@@ -46,3 +46,5 @@ The server verifies the raw signature, checks the configured account and queries
 ## Verify a subscription without another charge
 
 In /merchant, sign in as the mapped owner. Open **Verify a test subscription**, enter the subscription ID starting with sub_ and select **Check subscription status**. The server reads the current Razorpay test status and lists distinct recorded event types from this workspace for the configured account and subscription. This does not create a charge, retry a payment, import events or change an invoice. Events can span multiple billing cycles. A pending status alone does not prove webhook delivery. Missing webhook settings leave delivery unverified.
+
+For a protected preview, see the [optional standalone test receiver](TEST_RECEIVER.md).
