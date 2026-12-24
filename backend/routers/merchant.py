@@ -157,7 +157,7 @@ def check_razorpay(uid=Depends(identity)):
     workspace, role = scope(get_db(), uid)
     if role != "owner":
         raise HTTPException(403)
-    _, assigned, auth, _ = razorpay_test.settings()
+    assigned, auth = razorpay_test.probe_settings()
     if assigned != workspace.id:
         raise HTTPException(403)
     result = razorpay_test.fetch(auth, "subscriptions", count=1)

@@ -25,7 +25,9 @@ Each new invoice reserves one read-only check. Jobs stay queued on Vercel. The l
 
 ## Razorpay test subscriptions
 
-Use a single isolated test account for this workspace. Set the following server-only variables on the merchant preview branch. Redeploy after changes.
+For the read-only connection check, Vercel Preview can reuse RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET when the ID starts with rzp_test_ and neither dedicated key variable is set. The check defaults to the demoA owner on Preview. It needs no webhook configuration. A partial or live dedicated pair blocks the check. Production stays disabled.
+
+Use a single isolated test account for this workspace. The callback requires an explicit account, workspace and separate test signing secret. The two dedicated API variables below override the existing pair together. Keep these server-only and redeploy the preview after changes.
 
 | Variable | Value |
 | --- | --- |

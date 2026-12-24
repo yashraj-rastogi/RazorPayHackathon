@@ -102,3 +102,34 @@ def test_owner_probe():
         scope.return_value = SimpleNamespace(id="demoA"), "owner"
         fetch.return_value = {"items": [{"private": "not returned"}]}
         assert merchant.check_razorpay("fixture") == {"mode": "test", "subscriptions": "reachable"}
+
+
+def test_existing_preview_pair_without_webhook_configuration():
+    legacy = {"APP_ENV": "staging", "VERCEL_ENV": "preview", "FIRESTORE_PROJECT_ID": "demo",
+              "RAZORPAY_KEY_ID": "rzp_test_Example", "RAZORPAY_KEY_SECRET": "fixture",
+              "RAZORPAY_WEBHOOK_SECRET": "old-hook"}
+    with patch.dict("os.environ", legacy, clear=True):
+        assert rp.probe_settings() == ("demoA", ("rzp_test_Example", "fixture"))
+        with pytest.raises(rp.HTTPException):
+            rp.settings()
+        with patch.dict("os.environ", ENV):
+            assert rp.settings()[2] == ("rzp_test_Example", "fixture")
+        with patch.dict("os.environ", {"RG_TEST_KEY_ID": "rzp_test_Other",
+                                       "RG_TEST_KEY_SECRET": "dedicated"}):
+            assert rp.probe_settings()[1] == ("rzp_test_Other", "dedicated")
+
+
+@pytest.mark.parametrize("change", [
+    {"VERCEL_ENV": "production"}, {"APP_ENV": "production"},
+    {"RAZORPAY_KEY_ID": "rzp_live_Example"}, {"RAZORPAY_KEY_SECRET": ""},
+    {"RG_TEST_KEY_ID": "rzp_test_Other"}, {"RG_TEST_KEY_SECRET": "partial"},
+    {"RG_TEST_KEY_ID": "rzp_live_Example", "RG_TEST_KEY_SECRET": "invalid"},
+])
+def test_unsafe_or_partial_pair_is_rejected(change):
+    with patch.dict("os.environ", {"APP_ENV": "staging", "VERCEL_ENV": "preview",
+                                  "FIRESTORE_PROJECT_ID": "demo",
+                                  "RAZORPAY_KEY_ID": "rzp_test_Example",
+                                  "RAZORPAY_KEY_SECRET": "fixture", **change}, clear=True):
+        with pytest.raises(rp.HTTPException) as exc:
+            rp.probe_settings()
+        assert exc.value.status_code == 503

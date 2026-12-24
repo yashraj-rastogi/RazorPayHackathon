@@ -17,18 +17,40 @@ router = APIRouter(prefix="/api/v2")
 KINDS = {"subscription.pending", "subscription.halted", "subscription.charged"}
 
 
-def settings():
-    values = [os.getenv("RG_TEST_" + name, "") for name in
-              ("ACCOUNT_ID", "WORKSPACE", "KEY_ID", "KEY_SECRET", "WEBHOOK_SECRET")]
-    account, workspace, key, secret, hook = values
+def test_credentials():
+    """Resolve one complete pair. Never mix dedicated and legacy secrets."""
+    preview = os.getenv("VERCEL_ENV") == "preview"
+    key = os.getenv("RG_TEST_KEY_ID")
+    secret = os.getenv("RG_TEST_KEY_SECRET")
+    if preview and key is None and secret is None:
+        key = os.getenv("RAZORPAY_KEY_ID")
+        secret = os.getenv("RAZORPAY_KEY_SECRET")
     if (os.getenv("APP_ENV") != "staging" or os.getenv("VERCEL_ENV") == "production"
-            or not os.getenv("FIRESTORE_PROJECT_ID") or not all(values)
-            or not re.fullmatch(r"rzp_test_[A-Za-z0-9]+", key)
-            or not re.fullmatch(r"acc_[A-Za-z0-9]{1,64}", account)
-            or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", workspace)
-            or secret == hook):
+            or not os.getenv("FIRESTORE_PROJECT_ID") or not secret or not secret.strip()
+            or not re.fullmatch(r"rzp_test_[A-Za-z0-9]+", key or "")):
         raise HTTPException(503)
-    return account, workspace, (key, secret), hook
+    return key, secret
+
+
+def probe_settings():
+    # The preview's demo owner can check reachability, never read account data.
+    default = "demoA" if os.getenv("VERCEL_ENV") == "preview" else ""
+    workspace = os.getenv("RG_TEST_WORKSPACE", default)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", workspace):
+        raise HTTPException(503)
+    return workspace, test_credentials()
+
+
+def settings():
+    auth = test_credentials()
+    account = os.getenv("RG_TEST_ACCOUNT_ID", "")
+    workspace = os.getenv("RG_TEST_WORKSPACE", "")
+    hook = os.getenv("RG_TEST_WEBHOOK_SECRET", "")
+    if (not re.fullmatch(r"acc_[A-Za-z0-9]{1,64}", account)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", workspace)
+            or not hook.strip() or auth[1] == hook):
+        raise HTTPException(503)
+    return account, workspace, auth, hook
 
 
 def fetch(auth, path, **params):
