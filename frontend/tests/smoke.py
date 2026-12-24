@@ -7,6 +7,7 @@ BASE = "http://127.0.0.1:4199"
 ROUTES = {
     "/merchant": "Merchant workspace",
     "/": "Inspect sample case",
+    "/simulate": "Recover a ₹799 renewal",
     "/docs": "System Architecture",
     "/dashboard": "Sample renewal outcomes",
     "/cockpit": "Sample renewal outcomes",
@@ -39,8 +40,37 @@ def check_viewport(browser, width):
         page.goto(BASE + path)
         page.get_by_text(label, exact=False).first.wait_for(timeout=5000)
         body = page.locator("body").inner_text()
-        assert path in ("/", "/merchant") or "Read-only demo" in body, path
+        assert path in ("/", "/merchant", "/simulate") or "Read-only demo" in body, path
         assert "APPROVE RECOVERY" not in body and "SEED DEMO TELEMETRY" not in body
+        if path == "/simulate":
+            def click(label):
+                page.get_by_role("button", name=label, exact=True).click(timeout=4000)
+
+            def check(label):
+                page.get_by_text(label, exact=True).first.wait_for(timeout=4000)
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+            click("Bank retries exhausted")
+            click("Approve mock reminder")
+            click("Simulate delivery")
+            click("Simulate ₹799 payment")
+            click("Confirm invoice match")
+            check("Invoice settled")
+            totals = page.locator("dd").all_text_contents()
+            assert totals == ["₹0", "₹0", "₹799", "1"]
+            click("Replay paid callback")
+            check("Duplicate ignored. The totals are unchanged.")
+            assert page.locator("dd").all_text_contents() == totals
+            click("Reset demo")
+            click("Bank retry succeeds")
+            assert page.locator("dd").all_text_contents() == ["₹0", "₹799", "₹0", "0"]
+            click("Try another outcome")
+            click("Bank retries exhausted")
+            click("Customer replies STOP")
+            check("Customer opted out")
+            assert page.locator("dd").all_text_contents() == ["₹799", "₹0", "₹0", "0"]
+            click("Reset demo")
+            check("Bank retry pending")
         if path == "/cases/demo-799":
             page.get_by_text("Audit Trail (3)", exact=True).click(timeout=5000)
             assert "SAMPLE_FAILURE" in page.locator("body").inner_text()

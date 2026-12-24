@@ -1,3 +1,4 @@
+import Simulation from './pages/Simulation';
 import Merchant from './pages/Merchant';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
@@ -17,6 +18,7 @@ export default function App() {
         {/* Standalone Full-Width Landing Page */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/merchant" element={<Merchant />} />
+        <Route path="/simulate" element={<Simulation />} />
 
         {/* Cockpit & Operational App wrapped in Layout */}
         <Route path="/cockpit" element={<Layout><Dashboard /></Layout>} />
