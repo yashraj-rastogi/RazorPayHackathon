@@ -14,7 +14,7 @@ export function Recommendation({item,canPreview}) {
         <small>Local scenario only. No customer consent is recorded and no messages are sent. Closing details clears these choices.</small>
         <label className="confirm"><input type="checkbox" checked={!!scenario.confirmed} onChange={e=>update({confirmed:e.target.checked})}/> Still unpaid with no further retries</label>
         <div className="pickers">
-          <label>Channel<select value={scenario.channel} onChange={e=>update({channel:e.target.value,consent:'unknown'})}>
+          <label>Channel<select aria-label="Channel" value={scenario.channel} onChange={e=>update({channel:e.target.value,consent:'unknown'})}>
             <option>Email</option><option>SMS</option></select></label>
           <label>Channel consent<select value={scenario.consent || 'unknown'} onChange={e=>update({consent:e.target.value})}>
             <option value="unknown">Unknown</option><option value="granted">Granted</option><option value="stopped">Opted out</option></select></label>
