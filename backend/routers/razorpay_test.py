@@ -17,6 +17,12 @@ router = APIRouter(prefix="/api/v2")
 KINDS = {"subscription.pending", "subscription.halted", "subscription.charged"}
 
 
+class ProbeError(HTTPException):
+    """Only constant diagnostic codes may cross the owner API boundary."""
+    def __init__(self, code):
+        super().__init__(503, detail=code)
+
+
 def test_credentials():
     """Resolve one complete pair. Never mix dedicated and legacy secrets."""
     preview = os.getenv("VERCEL_ENV") == "preview"
@@ -26,18 +32,25 @@ def test_credentials():
         key = os.getenv("RAZORPAY_KEY_ID")
         secret = os.getenv("RAZORPAY_KEY_SECRET")
     if (os.getenv("APP_ENV") != "staging" or os.getenv("VERCEL_ENV") == "production"
-            or not os.getenv("FIRESTORE_PROJECT_ID") or not secret or not secret.strip()
-            or not re.fullmatch(r"rzp_test_[A-Za-z0-9]+", key or "")):
-        raise HTTPException(503)
+            or not os.getenv("FIRESTORE_PROJECT_ID")):
+        raise ProbeError("staging_disabled")
+    key, secret = (key or "").strip(), (secret or "").strip()
+    if not key or not secret:
+        dedicated = any(name in os.environ for name in ("RG_TEST_KEY_ID", "RG_TEST_KEY_SECRET"))
+        raise ProbeError("dedicated_pair_incomplete" if dedicated else "preview_pair_missing")
+    if key.startswith("rzp_live_"):
+        raise ProbeError("live_key_blocked")
+    if not re.fullmatch(r"rzp_test_[A-Za-z0-9]+", key):
+        raise ProbeError("invalid_test_id")
     return key, secret
 
 
 def probe_settings():
     # The preview's demo owner can check reachability, never read account data.
     default = "demoA" if os.getenv("VERCEL_ENV") == "preview" else ""
-    workspace = os.getenv("RG_TEST_WORKSPACE", default)
+    workspace = os.getenv("RG_TEST_WORKSPACE", default).strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", workspace):
-        raise HTTPException(503)
+        raise ProbeError("workspace_config")
     return workspace, test_credentials()
 
 
@@ -58,10 +71,16 @@ def fetch(auth, path, **params):
         res = requests.get("https://api.razorpay.com/v1/" + path, auth=auth, params=params,
                            timeout=(2, 3), allow_redirects=False)
         if res.status_code != 200:
-            raise HTTPException(503)
+            codes = {400: "request_rejected", 401: "credentials_rejected",
+                     403: "subscriptions_denied", 429: "rate_limited"}
+            raise ProbeError(codes.get(res.status_code, "provider_error"))
         return res.json()
-    except (requests.RequestException, ValueError):
-        raise HTTPException(503) from None
+    except requests.Timeout:
+        raise ProbeError("provider_timeout") from None
+    except ValueError:
+        raise ProbeError("provider_response") from None
+    except requests.RequestException:
+        raise ProbeError("provider_network") from None
 
 
 def resolve(auth, kind, sub, payment):

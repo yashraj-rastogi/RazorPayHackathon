@@ -13,6 +13,23 @@ async function firebase(action, data) {
   return res.json();
 }
 
+const probeErrors = {
+  staging_disabled: 'This check requires a staging deployment.',
+  workspace_config: 'Check RG_TEST_WORKSPACE and the Vercel Preview environment.',
+  preview_pair_missing: 'Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET for this Preview branch, then redeploy.',
+  dedicated_pair_incomplete: 'Set both RG_TEST_KEY_ID and RG_TEST_KEY_SECRET, or remove both Preview overrides and redeploy.',
+  live_key_blocked: 'Live key blocked. Use a test key pair for this Preview branch.',
+  invalid_test_id: 'Check that the Preview key ID starts with rzp_test_ and has no quotes.',
+  credentials_rejected: 'Razorpay rejected authentication. Check that the test key and secret belong to the same pair.',
+  subscriptions_denied: 'Razorpay denied access to Subscriptions. Check test account permissions.',
+  request_rejected: 'Razorpay rejected the subscriptions request (400). Check test account access.',
+  rate_limited: 'Razorpay rate limit reached. Wait a minute before retrying.',
+  provider_timeout: 'Razorpay timed out. Retry shortly.',
+  provider_network: 'The server could not reach Razorpay. Retry shortly.',
+  provider_response: 'Razorpay returned an unexpected response.',
+  provider_error: 'Razorpay returned an error. Retry shortly.',
+};
+
 async function api(token, path, command) {
   const headers = {Authorization: 'Bearer ' + token};
   const options = {headers, cache: 'no-store'};
@@ -23,6 +40,13 @@ async function api(token, path, command) {
     options.body = JSON.stringify(command.body);
   }
   const res = await fetch('/api/v2/' + path, options);
+  if (!res.ok && path === 'integrations/razorpay-test' && res.status !== 401) {
+    const {code, requestId} = await res.json().catch(() => ({}));
+    const fallback = res.status === 403 ? 'Sign in as the configured test workspace owner.'
+      : 'Connection check failed (HTTP ' + res.status + '). Refresh the workspace and retry.';
+    const message = Object.hasOwn(probeErrors, code) ? probeErrors[code] : fallback;
+    throw new Error(message + (/^[a-f0-9]{32}$/.test(requestId) ? ' Reference ' + requestId : ''));
+  }
   if (!res.ok) throw new Error(({
     401: 'Session expired. Sign in again.',
     403: 'Verify your email and ask the workspace owner to activate your membership.',

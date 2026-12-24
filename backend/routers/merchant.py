@@ -161,6 +161,6 @@ def check_razorpay(uid=Depends(identity)):
     if assigned != workspace.id:
         raise HTTPException(403)
     result = razorpay_test.fetch(auth, "subscriptions", count=1)
-    if not isinstance(result.get("items"), list):
-        raise HTTPException(503)
+    if not isinstance(result, dict) or not isinstance(result.get("items"), list):
+        raise razorpay_test.ProbeError("provider_response")
     return {"mode": "test", "subscriptions": "reachable"}

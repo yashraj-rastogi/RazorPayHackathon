@@ -43,6 +43,9 @@ for router in (events, cases, dashboard, webhooks, metrics, simulate):
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
+    if (isinstance(exc, razorpay_test.ProbeError)
+            and request.url.path == "/api/v2/integrations/razorpay-test"):
+        request.state.probe_code = exc.detail
     # Older handlers can include provider responses in exception details.
     messages = {
         400: "Request could not be processed.",
@@ -107,7 +110,8 @@ async def merchant_response(request: Request, call_next):
         codes = {400: "invalid_request", 401: "unauthenticated", 403: "access_denied", 404: "not_found",
                  405: "method_not_allowed", 409: "conflict", 422: "invalid_request"}
         response = JSONResponse(
-            {"code": codes.get(response.status_code, "unavailable"), "requestId": request_id},
+            {"code": getattr(request.state, "probe_code", codes.get(response.status_code, "unavailable")),
+             "requestId": request_id},
             status_code=response.status_code,
             headers={k: v for k, v in response.headers.items() if k.startswith("access-control-")},
         )

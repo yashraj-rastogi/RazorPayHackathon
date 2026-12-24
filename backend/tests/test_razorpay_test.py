@@ -133,3 +133,30 @@ def test_unsafe_or_partial_pair_is_rejected(change):
         with pytest.raises(rp.HTTPException) as exc:
             rp.probe_settings()
         assert exc.value.status_code == 503
+
+
+@pytest.mark.parametrize("status,code", [(401, "credentials_rejected"), (403, "subscriptions_denied"),
+                                         (429, "rate_limited"), (500, "provider_error")])
+def test_probe_error_is_sanitized(status, code):
+    from backend.routers import merchant
+    from types import SimpleNamespace
+
+    app.dependency_overrides[merchant.identity] = lambda: "fixture"
+    try:
+        with (patch.dict("os.environ", ENV), patch.object(merchant, "get_db"),
+              patch.object(merchant, "scope", return_value=(SimpleNamespace(id="demoA"), "owner")),
+              patch.object(rp.requests, "get") as get):
+            get.return_value.status_code = status
+            get.return_value.text = "private provider data"
+            result = TestClient(app).get("/api/v2/integrations/razorpay-test")
+            assert result.status_code == 503
+            assert result.json() == {"code": code, "requestId": result.headers["x-request-id"]}
+            assert result.headers["cache-control"] == "no-store"
+    finally:
+        del app.dependency_overrides[merchant.identity]
+
+
+def test_preview_whitespace():
+    with patch.dict("os.environ", {**ENV, "RG_TEST_KEY_ID": " rzp_test_Example\n",
+                                  "RG_TEST_KEY_SECRET": "fixture\r\n"}):
+        assert rp.probe_settings()[1] == ("rzp_test_Example", "fixture")
