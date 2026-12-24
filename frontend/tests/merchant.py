@@ -15,6 +15,9 @@ with sync_playwright() as pw:
                 return route.fulfill(json={"idToken": "fixture", "expiresIn": "3600"})
             if req.url.startswith(base + "/api/"):
                 assert req.headers["authorization"] == "Bearer fixture"
+                if req.url.endswith("/integrations/razorpay-test/sync"):
+                    assert role == "owner" and req.post_data_json == {"subscriptionId": "sub_A"}
+                    return route.fulfill(json=dict(result="IMPORTED", status="RETRY_PENDING"))
                 if req.url.endswith("/integrations/razorpay-test/lookup"):
                     assert role == "owner" and req.post_data_json == {"subscriptionId": "sub_A"}
                     return route.fulfill(json=dict(status="pending", webhookConfigured=True,
@@ -62,6 +65,8 @@ with sync_playwright() as pw:
             page.get_by_label("Razorpay subscription ID").fill("sub_A")
             page.get_by_text("Check subscription status").click()
             page.get_by_text("Recorded event types for this subscription · subscription.pending").wait_for()
+            page.get_by_text("Sync with Razorpay", exact=True).click()
+            page.get_by_text("Case imported · RETRY_PENDING. No payment was attempted.").wait_for()
             button.click()
             page.get_by_text("Reserved one check").wait_for()
         else:

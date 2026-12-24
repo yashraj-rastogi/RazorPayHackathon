@@ -266,3 +266,44 @@ def lookup_subscription(body: SubscriptionLookup, uid=Depends(identity)):
             kinds.add(data["kind"])
     result["received"] = sorted(kinds)
     return result
+
+
+def save_sync(tx, db, uid, assigned, account, data, request_id):
+    workspace, role = scope(db, uid, tx)
+    if role != "owner" or workspace.id != assigned:
+        raise HTTPException(403)
+    case = workspace.collection("cases").document(f"rzp-{account}-{data['invoiceId']}")
+    old = case.get(transaction=tx).to_dict()
+    if old is not None:
+        if any(old.get(k) != v for k, v in data.items() if k != "status"):
+            raise HTTPException(409)
+        if old.get("status") != "RETRY_PENDING" or data["status"] != "REVIEW":
+            return {"result": "UNCHANGED", "status": old.get("status")}
+    version = old["version"] + 1 if old else 1
+    tx.set(case, {**data, "version": version}, merge=True)
+    tx.create(case.collection("audit").document(f"sync-{version}"), {
+        "transition": "MANUAL_SYNC_" + data["status"], "actor": uid,
+        "requestId": request_id, "at": firestore.SERVER_TIMESTAMP, "policy": "test-invoice-v1",
+    })
+    return {"result": "UPDATED" if old else "IMPORTED", "status": data["status"]}
+
+
+@router.post("/integrations/razorpay-test/sync")
+def sync_subscription(body: SubscriptionLookup, request: WebRequest, uid=Depends(identity)):
+    from backend.routers import razorpay_test as rp
+
+    db = get_db()
+    workspace, role = scope(db, uid)
+    if role != "owner":
+        raise HTTPException(403)
+    assigned = os.getenv("RG_TEST_WORKSPACE", "")
+    account = os.getenv("RG_TEST_ACCOUNT_ID", "")
+    if not assigned or not re.fullmatch(r"acc_[A-Za-z0-9]{1,64}", account):
+        raise rp.ProbeError("sync_config")
+    if workspace.id != assigned:
+        raise HTTPException(403)
+    data = rp.resolve(rp.test_credentials(), "manual", body.subscriptionId, {})
+    if not data:
+        return {"result": "INELIGIBLE"}
+    return firestore.transactional(save_sync)(
+        db.transaction(), db, uid, assigned, account, data, request.state.request_id)

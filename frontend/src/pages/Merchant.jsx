@@ -14,6 +14,7 @@ async function firebase(action, data) {
 }
 
 const probeErrors = {
+  sync_config: 'Set RG_TEST_WORKSPACE and RG_TEST_ACCOUNT_ID in Preview before syncing.',
   staging_disabled: 'This check requires a staging deployment.',
   workspace_config: 'Check RG_TEST_WORKSPACE and the Vercel Preview environment.',
   preview_pair_missing: 'Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET for this Preview branch, then redeploy.',
@@ -125,9 +126,24 @@ export default function Merchant() {
 
   function lookup(event) {
     event.preventDefault();
+    const sync = event.nativeEvent.submitter?.value === 'sync';
     const subscriptionId = event.currentTarget.elements.subscriptionId.value.trim();
     setSession(old => old && {...old, lookup: null});
     run(async () => {
+      if (sync) {
+        const {result, status} = await api(session.token, 'integrations/razorpay-test/sync', {
+          key: crypto.randomUUID(), body: {subscriptionId},
+        });
+        if (result === 'INELIGIBLE') {
+          setMessage('Nothing imported. Sync requires a pending or halted subscription with one fully outstanding INR invoice.');
+          return;
+        }
+        const {items, nextCursor} = await api(session.token, 'cases');
+        setSession(old => old && {...old, items, nextCursor, report: null, history: null});
+        const label = {IMPORTED: 'Case imported', UPDATED: 'Case updated', UNCHANGED: 'Case already tracked'};
+        setMessage(label[result] + ' · ' + status + '. No payment was attempted.');
+        return;
+      }
       const result = await api(session.token, 'integrations/razorpay-test/lookup', {
         key: crypto.randomUUID(), body: {subscriptionId},
       });
@@ -204,6 +220,8 @@ export default function Merchant() {
                 onChange={() => setSession(old => old && {...old, lookup: null})}/>
             </label>
             <button className="btn" disabled={busy}>Check subscription status</button>
+            <button className="btn" value="sync" disabled={busy}>Sync with Razorpay</button>
+            <small>Sync saves eligible unpaid test invoices to this workspace. It never retries a payment.</small>
           </form>
           {session.lookup && <section role="status">
             <p>Razorpay status · <strong>{session.lookup.status}</strong></p>

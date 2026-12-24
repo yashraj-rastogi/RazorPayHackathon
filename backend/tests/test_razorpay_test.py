@@ -70,6 +70,20 @@ def exercise_provider(db, workspace):
             response = client.post(URL, content=raw, headers=headers)
             assert response.json() == {"result": expected}, response.text
 
+        from backend.routers import merchant
+        from types import SimpleNamespace
+
+        def sync(status):
+            fetch.side_effect = [{"id": "sub_A", "status": status}, {"items": [outstanding]}]
+            with patch.object(merchant, "get_db", return_value=db), patch.dict("os.environ", {"RG_TEST_WEBHOOK_SECRET": ""}):
+                return merchant.sync_subscription(merchant.SubscriptionLookup(subscriptionId="sub_A"),
+                    SimpleNamespace(state=SimpleNamespace(request_id="fixture")), workspace.id)
+
+        assert sync("pending") == {"result": "IMPORTED", "status": "RETRY_PENDING"}
+        assert sync("pending")["result"] == "UNCHANGED"
+        assert sync("halted") == {"result": "UPDATED", "status": "REVIEW"}
+        assert not list(workspace.collection("settlements").stream())
+        assert not list(workspace.collection("events").where("subscriptionId", "==", "sub_A").stream())
         for status, expected in [("pending", "RETRY_PENDING"), ("halted", "REVIEW")]:
             fetch.side_effect = [{"id": "sub_A", "status": status}, {"items": [outstanding]}]
             send(status, status, expected)
@@ -85,7 +99,8 @@ def exercise_provider(db, workspace):
         assert len(list(workspace.collection("reconciliation").stream())) == 1
         case = workspace.collection("cases").document("rzp-acc_Example-inv_A")
         assert case.get().get("status") == "PROVIDER_PAID"
-        assert len(list(case.collection("audit").stream())) == 5
+        assert sync("pending") == {"result": "UNCHANGED", "status": "PROVIDER_PAID"}
+        assert len(list(case.collection("audit").stream())) == 7
 
 
 def test_owner_probe():
@@ -97,6 +112,8 @@ def test_owner_probe():
             scope.return_value = SimpleNamespace(id=tenant), role
             with pytest.raises(rp.HTTPException) as denied:
                 merchant.check_razorpay("fixture")
+            with pytest.raises(rp.HTTPException) as denied:
+                merchant.sync_subscription(merchant.SubscriptionLookup(subscriptionId="sub_A"), None, "fixture")
             assert denied.value.status_code == 403
         fetch.assert_not_called()
         scope.return_value = SimpleNamespace(id="demoA"), "owner"

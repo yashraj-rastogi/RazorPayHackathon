@@ -48,3 +48,9 @@ The server verifies the raw signature, checks the configured account and queries
 In /merchant, sign in as the mapped owner. Open **Verify a test subscription**, enter the subscription ID starting with sub_ and select **Check subscription status**. The server reads the current Razorpay test status and lists distinct recorded event types from this workspace for the configured account and subscription. This does not create a charge, retry a payment, import events or change an invoice. Events can span multiple billing cycles. A pending status alone does not prove webhook delivery. Missing webhook settings leave delivery unverified.
 
 For a protected preview, see the [optional standalone test receiver](TEST_RECEIVER.md).
+
+### Manual invoice sync
+
+As the mapped staging owner, open **Verify a test subscription**, enter a test subscription ID and select **Sync with Razorpay**. Set RG_TEST_ACCOUNT_ID and RG_TEST_WORKSPACE explicitly alongside the matching test API keys. This works without a webhook secret or public receiver.
+
+A pending or halted subscription needs exactly one issued, fully outstanding INR invoice among fewer than 100 invoices. Pending creates RETRY_PENDING and halted creates REVIEW. Sync can escalate RETRY_PENDING to REVIEW. Repeat imports use the same account and invoice identifier. Sync does not close paid cases, initiate payments, send messages, record webhook evidence or credit recovered revenue. Use **Check subscription status** for a read-only lookup. Verify signed webhook delivery separately before demonstrating automation.
