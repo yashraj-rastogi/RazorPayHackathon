@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Home, Overview, Architecture } from './pages/Showcase';
 import { sampleMode } from './api';
 import Simulation from './pages/Simulation';
+import Demo from './pages/Workspace';
 import Merchant from './pages/Merchant';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
@@ -24,6 +25,7 @@ export default function App() {
       <Suspense fallback={<p>Loading…</p>}><Routes>
         {/* Standalone Full-Width Landing Page */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/demo" element={<Demo />} />
         <Route path="/merchant" element={<Merchant />} />
         <Route path="/simulate" element={<Simulation />} />
 

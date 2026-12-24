@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:4199"
 ROUTES = {
+    "/demo": "Interactive demo",
     "/merchant": "Merchant workspace",
     "/": "Inspect sample case",
     "/simulate": "Recover a ₹799 renewal",
@@ -40,10 +41,24 @@ def check_viewport(browser, width):
         page.goto(BASE + path)
         page.get_by_text(label, exact=False).first.wait_for(timeout=5000)
         body = page.locator("body").inner_text()
-        assert path in ("/", "/merchant", "/simulate") or "read-only demo" in body.lower(), path
+        assert path in ("/", "/merchant", "/simulate", "/demo") or "read-only demo" in body.lower(), path
         assert "APPROVE RECOVERY" not in body and "SEED DEMO TELEMETRY" not in body
         if path in ("/", "/dashboard", "/cockpit", "/docs"):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path
+        if path == "/demo":
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            page.get_by_text("₹3,797.00", exact=True).wait_for()
+            page.get_by_label("Case status").select_option("RETRY_PENDING")
+            assert page.locator("#queue article").count() == 2
+            page.get_by_label("Search case ID").fill("1035")
+            assert page.locator("#queue article").count() == 1
+            page.get_by_label("Search case ID").fill("")
+            page.get_by_label("Case status").select_option("")
+            page.get_by_text("Simulate settlement for INV-1042").click()
+            page.get_by_text("₹1,298.00", exact=True).first.wait_for()
+            page.get_by_text("10:30 · Settlement recorded").wait_for()
+            page.get_by_text("Reset demo").click()
+            page.get_by_text("₹3,797.00", exact=True).wait_for()
         if path == "/merchant":
             assert "Merchant access is disabled" in body and page.locator("input").count() == 0
         if path == "/":

@@ -51,7 +51,8 @@ export function Home() {
         <p>When a recurring payment fails, RevGuard checks for bank retries, respects customer opt-outs and counts a recovery only after the invoice is settled.</p>
         <div className="rg-links">
           <Link className="rg-cta" to="/simulate">Try the ₹799 demo <ArrowRight size={20}/></Link>
-          <Link to="/cases/demo-799">Inspect sample case <ArrowUpRight size={17}/></Link>
+          <Link to="/demo">Explore merchant dashboard <ArrowUpRight size={17}/></Link>
+          <Link to="/cases/demo-799">Inspect sample case</Link>
         </div>
         <small>No sign-in, real charges or customer messages.</small>
       </section>

@@ -60,3 +60,9 @@ A pending or halted subscription needs exactly one issued, fully outstanding INR
 **Workspace report** calculates outstanding Razorpay test invoice value across all pages. Each bar shows its share of the saved outstanding amount. REVIEW and RETRY_PENDING are separate groups. Synthetic cases, paid invoices and unmatched events contribute nothing to these balances. The settlement figures come from the settlement journal. Neither figure establishes incremental recovery.
 
 Case recommendations are status-based rules. No action runs automatically. Manual sync cannot confirm settlement, so saved balances may be stale. Confirm the current invoice in Razorpay before acting. Reopen the report to recalculate from Firestore.
+
+### Walkthrough without credentials
+
+Open /demo. Filter by Awaiting retry, search for 1035 and clear the filters. Simulate settlement of INV-1042 and inspect its timeline. The sample balance falls from ₹3,797 to ₹1,298. Reset restores the original invoices. The demo uses in-memory data and performs no API calls.
+
+The signed-in queue searches loaded pages only. Review first orders provider review cases before pending, paid and simulated cases. The workspace report remains independent of filters.

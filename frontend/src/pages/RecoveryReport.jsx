@@ -15,12 +15,12 @@ export function Recommendation({item}) {
   return action && <aside className="case-tip"><strong>{action[0]}</strong> {action[1]}</aside>;
 }
 
-export default function RecoveryReport({data}) {
+export default function RecoveryReport({data, demo=false}) {
   const {review, pending} = data;
   const total = review.paise + pending.paise;
   const groups = [['Needs review', review], ['Awaiting retry', pending]];
   return <section className="merchant-report" aria-label="Recovery overview">
-    <h3>Razorpay test invoices</h3>
+    <h3>{demo ? 'Sample invoices' : 'Razorpay test invoices'}</h3>
     <p>{data.cases} cases · {data.synthetic} synthetic · {data.unmatched} flagged events</p>
     <small>Outstanding in saved cases</small>
     <div className="open-value">{money(total)}</div>
@@ -34,6 +34,6 @@ export default function RecoveryReport({data}) {
       <div><dt>Provider settlements</dt><dd>{money(data.providerPaise)}</dd></div>
       <div><dt>After reminders</dt><dd>{money(data.reminderPaise)}</dd></div>
     </dl>
-    <small>All pages · Saved data only. Open balances exclude simulations. Settlements show recorded payments and do not prove recovery by RevGuard.</small>
+    <small>{demo ? 'Illustrative figures.' : 'All pages · Saved data only.'} Open balances exclude simulations. Settlements show recorded payments and do not prove recovery by RevGuard.</small>
   </section>;
 }

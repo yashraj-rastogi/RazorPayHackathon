@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import RecoveryReport, { Recommendation } from './RecoveryReport.jsx';
+import {Workspace, Queue} from './Workspace';
+import RecoveryReport from './RecoveryReport.jsx';
 import './Merchant.css';
 
 const key = import.meta.env.VITE_FIREBASE_API_KEY;
@@ -188,20 +189,23 @@ export default function Merchant() {
     });
   }
 
-  return <main className="merchant">
+  if (!session) return <main className="merchant login-card">
     <Link to="/">← RevGuard</Link>
     <h1>Merchant workspace</h1>
-    <p>Staging · Test data only</p>
+    <Link to="/demo">Explore demo without signing in →</Link>
     <p role="status">{message}</p>
     {!key ? <p>Merchant access is disabled here. <Link to="/cockpit">Read-only demo</Link></p> :
-      !session ? <form onSubmit={login}>
+      <form onSubmit={login}>
         <label>Email<input required type="email" name="email" autoComplete="email" /></label>
         <label>Password<input required type="password" name="password" autoComplete="current-password" /></label>
         <button className="btn btn-primary" disabled={busy}>Sign in</button>
         <button className="btn" disabled={busy} value="register">Create account</button>
         <button className="btn" disabled={busy} value="resend">Resend verification</button>
         <p>Registration requires email verification and workspace activation by an administrator.</p>
-      </form> : <>
+      </form>}
+  </main>;
+  return <Workspace>
+        <p role="status">{message}</p>
         <h2>{session.member.workspaceId} · {session.member.role}</h2>
         <div className="merchant-tools">
         <button className="btn" disabled={busy} onClick={() => location.reload()}>Sign out</button>
@@ -243,15 +247,11 @@ export default function Merchant() {
           </section>}
         </details>}
         {session.report && <RecoveryReport data={session.report} />}
-        <p>{session.items.length ? 'Cases shown · ' + session.items.length : 'No cases in this workspace yet.'}</p>
-        {session.items.map(item => <article key={item.id}>
-          <h3>{item.id} · {item.status}</h3>
-          <p>₹{(item.amountPaise / 100).toFixed(2)} · Version {item.version}</p>
-          <Recommendation item={item} />
+        <Queue items={session.items} more={!!session.nextCursor}>{item => <>
           <button className="btn" disabled={busy} onClick={() => run(() => historyFor(item.id))}>
             View history
           </button>
-          {session.history?.id === item.id && <section>
+          {session.history?.id === item.id && <section className="work-log">
             <h4>Recent activity</h4>
             {!session.history.items.length && <p>No activity yet.</p>}
             {session.history.items.map((entry, index) => <p key={index}>
@@ -262,8 +262,7 @@ export default function Merchant() {
             <label>Review note<input required name="reason" minLength={3} maxLength={300} /></label>
             <button className="btn btn-primary" disabled={busy}>Save review</button>
           </form>}
-        </article>)}
+        </>}</Queue>
         {session.nextCursor && <button className="btn" disabled={busy} onClick={() => run(loadMore)}>Load more cases</button>}
-      </>}
-  </main>;
+  </Workspace>;
 }

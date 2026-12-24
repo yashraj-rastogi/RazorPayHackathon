@@ -90,7 +90,7 @@ with sync_playwright() as pw:
         page.get_by_text("Workspace report", exact=True).click()
         page.get_by_text("4 cases · 1 synthetic").wait_for()
         page.get_by_text("₹1,000.00", exact=True).wait_for()
-        page.get_by_text("Simulation", exact=True).wait_for()
+        page.locator("article").get_by_text("Simulation", exact=True).wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.get_by_text("Load more cases").click()
         page.get_by_text("Payment recorded", exact=True).wait_for()
