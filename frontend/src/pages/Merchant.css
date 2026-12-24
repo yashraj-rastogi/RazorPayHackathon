@@ -16,3 +16,11 @@
 .merchant-report dl { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1rem 0; }
 .merchant-report dd { font: bold 1.55rem var(--font-heading); margin: 0; color: var(--color-accent); }
 @media(max-width:540px){.merchant-tools .btn { width: 100%; }.merchant { padding: 1rem; }}
+.merchant-report .open-value { font: bold clamp(1.8rem,5vw,2.6rem) var(--font-heading); margin: .25rem 0 1.3rem; }
+.merchant-report .balance { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:space-between; margin:1rem 0; }
+.merchant-report .balance > div { width:100%; background:#ffffff30; border-radius:1rem; overflow:hidden; }
+.merchant-report .balance > div > div { height:.55rem; background:var(--color-accent); }
+.merchant-report .balance + .balance > div > div { background:#88dfcc; }
+.merchant-report dl { border-top:1px solid #ffffff55; padding-top:1rem; }
+.merchant article .case-tip { background:#f3f5f9; border-left:4px solid var(--color-accent); padding:1rem; line-height:1.5; }
+.merchant .case-tip strong { display:block; }

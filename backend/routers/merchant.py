@@ -62,7 +62,7 @@ def me(uid=Depends(identity)):
 
 def masked(doc):
     data = doc.to_dict()
-    return {"id": doc.id, **{key: data.get(key) for key in ("amountPaise", "status", "version")}}
+    return {"id": doc.id, **{key: data.get(key) for key in ("amountPaise", "status", "version", "source")}}
 
 
 @router.get("/cases")
@@ -101,7 +101,14 @@ def totals(workspace):
         query = receipts.where(filter=FieldFilter("source", "==", source))
         return query.sum("amountPaise").get()[0][0].value or 0
 
-    return {"cases": count(cases),
+    def exposure(status):
+        query = cases.where(filter=FieldFilter("source", "==", "razorpay_test")).where(
+            filter=FieldFilter("status", "==", status))
+        row = query.count(alias="quantity").sum("amountPaise", alias="paise").get()[0]
+        return {item.alias: item.value or 0 for item in row}
+
+    return {"review": exposure("REVIEW"), "pending": exposure("RETRY_PENDING"),
+            "cases": count(cases),
             "synthetic": count(cases.where(filter=FieldFilter("source", "==", "synthetic"))),
             "providerPaise": amount("provider"), "reminderPaise": amount("reminder"),
             "unmatched": count(firestore.Query(workspace.collection("reconciliation")))}

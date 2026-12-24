@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import RecoveryReport, { Recommendation } from './RecoveryReport.jsx';
 import './Merchant.css';
 
 const key = import.meta.env.VITE_FIREBASE_API_KEY;
@@ -233,19 +234,12 @@ export default function Merchant() {
             <small>Read-only check. Event types cover all billing cycles.</small>
           </section>}
         </details>}
-        {session.report && <section className="merchant-report">
-          <h3>All-time test results</h3>
-          <p>{session.report.cases} cases · {session.report.synthetic} synthetic · {session.report.unmatched} flagged events</p>
-          <dl>
-            <div><dt>Provider settlements</dt><dd>₹{(session.report.providerPaise / 100).toFixed(2)}</dd></div>
-            <div><dt>After reminders</dt><dd>₹{(session.report.reminderPaise / 100).toFixed(2)}</dd></div>
-          </dl>
-          <small>Totals cover every page. Only recorded settlements count.</small>
-        </section>}
+        {session.report && <RecoveryReport data={session.report} />}
         <p>{session.items.length ? 'Cases shown · ' + session.items.length : 'No cases in this workspace yet.'}</p>
         {session.items.map(item => <article key={item.id}>
           <h3>{item.id} · {item.status}</h3>
           <p>₹{(item.amountPaise / 100).toFixed(2)} · Version {item.version}</p>
+          <Recommendation item={item} />
           <button className="btn" disabled={busy} onClick={() => run(() => historyFor(item.id))}>
             View history
           </button>

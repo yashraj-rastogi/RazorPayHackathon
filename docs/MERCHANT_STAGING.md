@@ -54,3 +54,9 @@ For a protected preview, see the [optional standalone test receiver](TEST_RECEIV
 As the mapped staging owner, open **Verify a test subscription**, enter a test subscription ID and select **Sync with Razorpay**. Set RG_TEST_ACCOUNT_ID and RG_TEST_WORKSPACE explicitly alongside the matching test API keys. This works without a webhook secret or public receiver.
 
 A pending or halted subscription needs exactly one issued, fully outstanding INR invoice among fewer than 100 invoices. Pending creates RETRY_PENDING and halted creates REVIEW. Sync can escalate RETRY_PENDING to REVIEW. Repeat imports use the same account and invoice identifier. Sync does not close paid cases, initiate payments, send messages, record webhook evidence or credit recovered revenue. Use **Check subscription status** for a read-only lookup. Verify signed webhook delivery separately before demonstrating automation.
+
+### Reading the workspace report
+
+**Workspace report** calculates outstanding Razorpay test invoice value across all pages. Each bar shows its share of the saved outstanding amount. REVIEW and RETRY_PENDING are separate groups. Synthetic cases, paid invoices and unmatched events contribute nothing to these balances. The settlement figures come from the settlement journal. Neither figure establishes incremental recovery.
+
+Case recommendations are status-based rules. No action runs automatically. Manual sync cannot confirm settlement, so saved balances may be stale. Confirm the current invoice in Razorpay before acting. Reopen the report to recalculate from Firestore.

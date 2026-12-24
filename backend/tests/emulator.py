@@ -82,7 +82,8 @@ def main():
     member.update({"role": "owner"})
     exercise_provider(db, root)
     from backend.routers.merchant import totals, page_cases
-    assert totals(root) == dict(cases=3, synthetic=2, providerPaise=79900, reminderPaise=0, unmatched=1)
+    empty = dict(quantity=0, paise=0)
+    assert totals(root) == dict(review=empty, pending=empty, cases=3, synthetic=2, providerPaise=79900, reminderPaise=0, unmatched=1)
     large = db.collection("rgWorkspaces").document(uuid4().hex)
     assert not page_cases(large, None)["items"]
     for offset in range(0, 1001, 400):
@@ -102,8 +103,16 @@ def main():
         if not cursor:
             break
     assert seen == [f"test-{n:04d}" for n in range(1001)]
-    assert totals(large) == dict(cases=1001, synthetic=1001, providerPaise=0,
+    assert totals(large) == dict(review=empty, pending=empty, cases=1001, synthetic=1001, providerPaise=0,
                                  reminderPaise=12300, unmatched=0)
+    for name, status, value in [("a", "REVIEW", 99900), ("b", "RETRY_PENDING", 12300),
+                                ("c", "REVIEW", 100), ("d", "PROVIDER_PAID", 30000)]:
+        large.collection("cases").document("z-" + name).create(
+            dict(status=status, amountPaise=value, source="razorpay_test"))
+    snapshot = totals(large)
+    assert snapshot["review"] == dict(quantity=2, paise=100000)
+    assert snapshot["pending"] == dict(quantity=1, paise=12300)
+    assert snapshot["providerPaise"] == 0
     print("PASS: 1001 cases across 21 pages, independent workspace totals")
     print("PASS: 50 deliveries, distinct event, conflicts, leases, retries, audit, roles")
 
