@@ -9,6 +9,7 @@ from google.auth.exceptions import InvalidValue
 from google.auth.transport.requests import Request
 from google.cloud import firestore
 from google.api_core.exceptions import AlreadyExists
+from google.cloud.firestore_v1.base_query import FieldFilter
 from google.oauth2.id_token import verify_firebase_token
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +19,7 @@ from backend.services import intake
 router = APIRouter(prefix="/api/v2", tags=["Merchant staging"])
 bearer = HTTPBearer(auto_error=False)
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+CASE_ID = re.compile(r"[A-Za-z0-9_-]{1,160}")
 ROLES = {"owner", "operator", "viewer"}
 
 
@@ -64,14 +66,49 @@ def masked(doc):
 
 
 @router.get("/cases")
-def cases(uid=Depends(identity)):
+def cases(uid=Depends(identity), cursor: str | None = None):
     workspace, _ = scope(get_db(), uid)
-    docs = workspace.collection("cases").limit(50).stream()
-    return {"items": [masked(doc) for doc in docs]}
+    return page_cases(workspace, cursor)
+
+
+def page_cases(workspace, cursor):
+    collection = workspace.collection("cases")
+    query = collection.order_by("__name__")
+    if cursor is not None:
+        if not CASE_ID.fullmatch(cursor):
+            raise HTTPException(422)
+        query = query.start_after({"__name__": collection.document(cursor)})
+    rows = list(query.limit(51).stream())
+    return {"items": [masked(doc) for doc in rows[:50]],
+            "nextCursor": rows[49].id if len(rows) > 50 else None}
+
+
+@router.get("/report")
+def report(uid=Depends(identity)):
+    workspace, _ = scope(get_db(), uid)
+    return totals(workspace)
+
+
+def totals(workspace):
+    """All-time figures use the settlement journal, never the visible page."""
+    cases = firestore.Query(workspace.collection("cases"))
+    receipts = firestore.Query(workspace.collection("settlements"))
+
+    def count(query):
+        return query.count().get()[0][0].value
+
+    def amount(source):
+        query = receipts.where(filter=FieldFilter("source", "==", source))
+        return query.sum("amountPaise").get()[0][0].value or 0
+
+    return {"cases": count(cases),
+            "synthetic": count(cases.where(filter=FieldFilter("source", "==", "synthetic"))),
+            "providerPaise": amount("provider"), "reminderPaise": amount("reminder"),
+            "unmatched": count(firestore.Query(workspace.collection("reconciliation")))}
 
 
 def case_ref(workspace, case_id, tx=None):
-    if not ID.fullmatch(case_id):
+    if not CASE_ID.fullmatch(case_id):
         raise HTTPException(404)
     doc = workspace.collection("cases").document(case_id).get(transaction=tx)
     if not doc.exists:

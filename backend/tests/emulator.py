@@ -46,7 +46,7 @@ def main():
     job = next(root.collection("jobs").stream()).reference
 
     def worker(*args):
-        return run(advance, root, job.id, *args)
+        return advance(db, root, job.id, *args)
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         leases = list(pool.map(lambda _: worker(), range(5)))
@@ -80,6 +80,30 @@ def main():
         raise AssertionError("operator created event")
     from backend.tests.test_razorpay_test import exercise_provider
     exercise_provider(db, root)
+    from backend.routers.merchant import totals, page_cases
+    assert totals(root) == dict(cases=3, synthetic=2, providerPaise=79900, reminderPaise=0, unmatched=1)
+    large = db.collection("rgWorkspaces").document(uuid4().hex)
+    assert not page_cases(large, None)["items"]
+    for offset in range(0, 1001, 400):
+        batch = db.batch()
+        for n in range(offset, min(offset + 400, 1001)):
+            batch.create(large.collection("cases").document(f"test-{n:04d}"),
+                         {"source": "synthetic", "amountPaise": 79900, "version": 1})
+        batch.commit()
+    large.collection("settlements").document("sample").create(
+        {"amountPaise": 12300, "source": "reminder"})
+    cursor = None
+    seen = []
+    while True:
+        page = page_cases(large, cursor)
+        seen.extend(row["id"] for row in page["items"])
+        cursor = page["nextCursor"]
+        if not cursor:
+            break
+    assert seen == [f"test-{n:04d}" for n in range(1001)]
+    assert totals(large) == dict(cases=1001, synthetic=1001, providerPaise=0,
+                                 reminderPaise=12300, unmatched=0)
+    print("PASS: 1001 cases across 21 pages, independent workspace totals")
     print("PASS: 50 deliveries, distinct event, conflicts, leases, retries, audit, roles")
 
 

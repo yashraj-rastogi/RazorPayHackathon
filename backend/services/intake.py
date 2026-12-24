@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from google.cloud import firestore
+from google.api_core.exceptions import FailedPrecondition, AlreadyExists
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -54,10 +55,13 @@ def reserve(tx, workspace, event, uid, request_id, optimistic):
     return result
 
 
-def advance(tx, workspace, job_id, token=None, success=True):
+def advance(db, workspace, job_id, token=None, success=True):
     """Internal worker. Claim without a token, finish with the returned lease token."""
     job = workspace.collection("jobs").document(job_id)
-    snap = job.get(transaction=tx)
+    # An atomic conditional batch avoids competing read-lock upgrades.
+    # The job, action and audit entry either all commit or all lose the race.
+    snap = job.get()
+    tx = db.batch()
     data = snap.to_dict()
     if not data or data["state"] not in ("READY", "LEASED"):
         return None
@@ -81,20 +85,24 @@ def advance(tx, workspace, job_id, token=None, success=True):
         attempts += 1
     tx.update(job, {"state": state, "token": lease, "attempts": attempts,
                     "until": now + timedelta(seconds=60) if lease else None,
-                    "due": now + timedelta(seconds=2 ** attempts) if state == "READY" else now})
+                    "due": now + timedelta(seconds=2 ** attempts) if state == "READY" else now},
+              option=db.write_option(last_update_time=snap.update_time))
     tx.update(action, {"state": state})
     audit(tx, case, f"check-{attempts}-{state}", state, "worker", uuid4().hex)
+    try:
+        tx.commit()
+    except (FailedPrecondition, AlreadyExists):
+        return None
     return lease or state
 
 
 def check_one(db, workspace, job_id):
     """One local worker pass. Never issues a payment or contacts a provider."""
-    claim = firestore.transactional(advance)
-    token = claim(db.transaction(), workspace, job_id)
+    token = advance(db, workspace, job_id)
     if not token or token == "REVIEW":
         return token
     job = workspace.collection("jobs").document(job_id).get()
     case = workspace.collection("cases").document(job.get("caseId")).get().to_dict() or {}
     valid = (case.get("source") == "synthetic" and case.get("currency") == "INR"
              and case.get("amountPaise", 0) > 0 and case.get("status") == "REVIEW")
-    return claim(db.transaction(), workspace, job_id, token, valid)
+    return advance(db, workspace, job_id, token, valid)

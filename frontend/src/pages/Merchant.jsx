@@ -100,8 +100,8 @@ export default function Merchant() {
         return;
       }
       const member = await api(idToken, 'me');
-      const {items} = await api(idToken, 'cases');
-      setSession({member, items, token: idToken, until: Date.now() + Number(expiresIn) * 1000});
+      const {items, nextCursor} = await api(idToken, 'cases');
+      setSession({member, items, nextCursor, token: idToken, until: Date.now() + Number(expiresIn) * 1000});
     });
   }
 
@@ -110,11 +110,21 @@ export default function Merchant() {
     const result = await api(session.token, 'sandbox/events', {
       key: eventId, body: {eventId, invoiceId: 'demo799', amountPaise: 79900},
     });
-    const {items} = await api(session.token, 'cases');
-    setSession(old => old && {...old, items, history: null});
+    const {items, nextCursor} = await api(session.token, 'cases');
+    setSession(old => old && {...old, items, nextCursor, report: null, history: null});
     setMessage(result.outcome === 'RESERVED'
       ? 'Reserved one check for test-demo799. No payment was sent.'
       : 'Recorded another event for test-demo799. No extra check was created.');
+  }
+
+  async function loadMore() {
+    const page = await api(session.token, 'cases?cursor=' + encodeURIComponent(session.nextCursor));
+    setSession(old => old && {...old, items: [...old.items, ...page.items], nextCursor: page.nextCursor});
+  }
+
+  async function report() {
+    const data = await api(session.token, 'report');
+    setSession(old => old && {...old, report: data});
   }
 
   async function historyFor(id) {
@@ -155,11 +165,12 @@ export default function Merchant() {
         <p>Registration requires email verification and workspace activation by an administrator.</p>
       </form> : <>
         <h2>{session.member.workspaceId} · {session.member.role}</h2>
+        <div className="merchant-tools">
         <button className="btn" disabled={busy} onClick={() => location.reload()}>Sign out</button>
         <button className="btn" disabled={busy} onClick={() => run(async () => {
           const member = await api(session.token, 'me');
-          const {items} = await api(session.token, 'cases');
-          setSession(old => old && {...old, member, items, history: null});
+          const {items, nextCursor} = await api(session.token, 'cases');
+          setSession(old => old && {...old, member, items, nextCursor, report: null, history: null});
           setPending(null);
         })}>Refresh</button>
         {session.member.role === 'owner' && <button className="btn" disabled={busy}
@@ -169,7 +180,18 @@ export default function Merchant() {
             await api(session.token, "integrations/razorpay-test");
             setMessage("Razorpay test subscriptions API connected. Webhook delivery remains unverified.");
           })}>Check Razorpay test connection</button>}
-        <p>{session.items.length ? 'Cases · up to 50 records' : 'No cases in this workspace yet.'}</p>
+        <button className="btn" disabled={busy} onClick={() => run(report)}>Workspace report</button>
+        </div>
+        {session.report && <section className="merchant-report">
+          <h3>All-time test results</h3>
+          <p>{session.report.cases} cases · {session.report.synthetic} synthetic · {session.report.unmatched} flagged events</p>
+          <dl>
+            <div><dt>Provider settlements</dt><dd>₹{(session.report.providerPaise / 100).toFixed(2)}</dd></div>
+            <div><dt>After reminders</dt><dd>₹{(session.report.reminderPaise / 100).toFixed(2)}</dd></div>
+          </dl>
+          <small>Totals cover every page. Only recorded settlements count.</small>
+        </section>}
+        <p>{session.items.length ? 'Cases shown · ' + session.items.length : 'No cases in this workspace yet.'}</p>
         {session.items.map(item => <article key={item.id}>
           <h3>{item.id} · {item.status}</h3>
           <p>₹{(item.amountPaise / 100).toFixed(2)} · Version {item.version}</p>
@@ -188,6 +210,7 @@ export default function Merchant() {
             <button className="btn btn-primary" disabled={busy}>Save review</button>
           </form>}
         </article>)}
+        {session.nextCursor && <button className="btn" disabled={busy} onClick={() => run(loadMore)}>Load more cases</button>}
       </>}
   </main>;
 }

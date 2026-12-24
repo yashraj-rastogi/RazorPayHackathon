@@ -41,6 +41,9 @@ def store(monkeypatch):
         def to_dict(self):
             return data.get(self.path)
 
+        def order_by(self, field):
+            return self
+
         def limit(self, size):
             return self
 

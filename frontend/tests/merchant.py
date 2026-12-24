@@ -17,6 +17,12 @@ with sync_playwright() as pw:
                 assert req.headers["authorization"] == "Bearer fixture"
                 if req.url.endswith("/integrations/razorpay-test"):
                     return route.fulfill(status=503, json={"code": "both_rejected", "probe": {"source": "RG_TEST_KEY_ID", "suffix": "abcd"}, "requestId": "a"*32})
+                if req.url.endswith("/report"):
+                    return route.fulfill(json=dict(cases=2, synthetic=1, unmatched=0,
+                                                    providerPaise=15000, reminderPaise=0))
+                if req.url.endswith("/cases?cursor=sample"):
+                    return route.fulfill(json={"items": [
+                        dict(id="second", version=2, amountPaise=15000, status="PROVIDER_PAID")]})
                 if req.url.endswith("/me"):
                     return route.fulfill(json={"workspaceId": "demo", "role": role})
                 if req.url.endswith("/sandbox/events"):
@@ -29,7 +35,7 @@ with sync_playwright() as pw:
                     assert req.headers["idempotency-key"]
                     assert req.post_data_json == {"reason": "Checked", "expectedVersion": 1}
                     return route.fulfill(json={"version": 2})
-                return route.fulfill(json={"items": [
+                return route.fulfill(json={"nextCursor": "sample", "items": [
                     dict(id="sample", version=1, amountPaise=79900, status="OPEN")]})
             if req.url.startswith(base + "/"):
                 return route.continue_()
@@ -60,6 +66,11 @@ with sync_playwright() as pw:
             page.get_by_label("Review note").fill("Checked")
             page.get_by_text("Save review").click()
             page.get_by_text("Review saved").wait_for()
+        page.get_by_text("Workspace report").click()
+        page.get_by_text("2 cases · 1 synthetic").wait_for()
+        page.get_by_text("Load more cases").click()
+        page.get_by_text("second · PROVIDER_PAID").wait_for()
+        assert page.get_by_text("Load more cases").count() == 0
         page.get_by_text("Sign out").click()
         page.get_by_label("Password").wait_for()
         page.close()

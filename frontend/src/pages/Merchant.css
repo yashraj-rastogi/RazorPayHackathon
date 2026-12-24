@@ -5,3 +5,14 @@
 .merchant input { display: block; width: 100%; min-width: 0; padding: .85rem; margin-top: .5rem; border: 2px solid; font: inherit; background: white; color: #161616; }
 .merchant button { margin-right: .4rem; }
 .merchant [role=status]:not(:empty) { border-left: 4px solid #dd8719; padding: .8rem; }
+.merchant { max-width: 54rem; margin: 2vh auto; }
+.merchant-tools { display: flex; flex-wrap: wrap; gap: .65rem; }
+.merchant .btn { margin: 0; height: auto; min-height: 44px; white-space: normal; }
+.merchant article { margin-bottom: 1.4rem; padding: 1.3rem; background: white; border: 2px solid; border-radius: 12px; box-shadow: 4px 4px var(--color-dark); }
+.merchant article :is(h3,p,form) { margin: 0; }
+.merchant article, .merchant form { grid-template-columns: minmax(0,1fr); }
+.merchant-report { margin: 1.5rem 0; padding: 1.25rem; background: var(--color-dark); color: white; border-radius: 12px; }
+.merchant-report h3 { margin: 0; color: inherit; }
+.merchant-report dl { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1rem 0; }
+.merchant-report dd { font: bold 1.55rem var(--font-heading); margin: 0; color: var(--color-accent); }
+@media(max-width:540px){.merchant-tools .btn { width: 100%; }.merchant { padding: 1rem; }}
