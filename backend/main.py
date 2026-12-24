@@ -58,6 +58,8 @@ async def http_error(request: Request, exc: StarletteHTTPException):
         request.state.probe_code = exc.detail
         if hasattr(exc, "probe"):
             request.state.probe = exc.probe
+    if request.url.path == "/api/v2/report" and exc.detail == "report_index_required":
+        request.state.probe_code = "report_index_required"
     # Older handlers can include provider responses in exception details.
     messages = {
         400: "Request could not be processed.",

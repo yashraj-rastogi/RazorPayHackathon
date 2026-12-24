@@ -56,6 +56,13 @@ async function api(token, path, command) {
       && /^[a-zA-Z0-9]{4}$/.test(probe.suffix) ? ' Using ' + probe.source + ' ending in ' + probe.suffix + '.' : '';
     throw new Error(message + selected + (/^[a-f0-9]{32}$/.test(requestId) ? ' Reference ' + requestId : ''));
   }
+  if (!res.ok && path === 'report' && ![401, 403].includes(res.status)) {
+    const {code, requestId} = await res.json().catch(() => ({}));
+    const reason = code === 'report_index_required'
+      ? 'This workspace needs Firestore report indexes to calculate complete totals.'
+      : 'Workspace report failed (HTTP ' + res.status + '). Retry the report.';
+    throw new Error(reason + (/^[a-f0-9]{32}$/.test(requestId) ? ' Reference ' + requestId : ''));
+  }
   if (!res.ok) throw new Error(({
     401: 'Session expired. Sign in again.',
     403: 'Verify your email and ask the workspace owner to activate your membership.',
@@ -153,6 +160,7 @@ export default function Merchant() {
   }
 
   async function report() {
+    setSession(old => old && {...old, report: null});
     const data = await api(session.token, 'report');
     setSession(old => old && {...old, report: data});
   }

@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.auth.exceptions import InvalidValue
 from google.auth.transport.requests import Request
 from google.cloud import firestore
-from google.api_core.exceptions import AlreadyExists
+from google.api_core.exceptions import AlreadyExists, FailedPrecondition
 from google.cloud.firestore_v1.base_query import FieldFilter
 from google.oauth2.id_token import verify_firebase_token
 from pydantic import BaseModel, ConfigDict, Field
@@ -90,6 +90,39 @@ def report(uid=Depends(identity)):
 
 
 def totals(workspace):
+    try:
+        return indexed_totals(workspace)
+    except FailedPrecondition:
+        # Staging projects may lack composite indexes. Never return partial sums.
+        return projected_totals(workspace)
+
+
+def projected_totals(workspace):
+    def rows(name, fields):
+        query = workspace.collection(name).select(fields).limit(501)
+        for index, doc in enumerate(query.stream()):
+            if index >= 500:
+                raise HTTPException(503, detail="report_index_required")
+            yield doc.to_dict()
+
+    result = dict(cases=0, synthetic=0, providerPaise=0, reminderPaise=0,
+                  review=dict(quantity=0, paise=0), pending=dict(quantity=0, paise=0))
+    for case in rows("cases", ["source", "status", "amountPaise"]):
+        result["cases"] += 1
+        if case.get("source") == "synthetic":
+            result["synthetic"] += 1
+        group = {"REVIEW": "review", "RETRY_PENDING": "pending"}.get(case.get("status"))
+        if group and case.get("source") == "razorpay_test":
+            result[group]["quantity"] += 1
+            result[group]["paise"] += case["amountPaise"]
+    for receipt in rows("settlements", ["source", "amountPaise"]):
+        if receipt.get("source") in ("provider", "reminder"):
+            result[receipt["source"] + "Paise"] += receipt["amountPaise"]
+    result["unmatched"] = firestore.Query(workspace.collection("reconciliation")).count().get()[0][0].value
+    return result
+
+
+def indexed_totals(workspace):
     """All-time figures use the settlement journal, never the visible page."""
     cases = firestore.Query(workspace.collection("cases"))
     receipts = firestore.Query(workspace.collection("settlements"))

@@ -102,3 +102,27 @@ def test_review(store):
     assert len(store[2]) == 5
     assert client.post(path, headers=headers, json={**body, "reason": "different"}).status_code == 409
     assert client.post(path, headers={**headers, "Idempotency-Key": "b"*16}, json=body).status_code == 409
+
+
+def test_report_index_fallback(monkeypatch):
+    workspace = MagicMock()
+    collections = {name: MagicMock() for name in ("cases", "settlements", "reconciliation")}
+    workspace.collection.side_effect = collections.get
+    monkeypatch.setattr(m.firestore, "Query", lambda collection: collection)
+    collections["reconciliation"].count.return_value.get.return_value = [[MagicMock(value=2)]]
+
+    def docs(name, values):
+        query = collections[name].select.return_value.limit.return_value
+        query.stream.return_value = [MagicMock(to_dict=lambda row=row: row) for row in values]
+
+    docs("cases", [dict(source="synthetic", status="REVIEW", amountPaise=999),
+                   dict(source="razorpay_test", status="REVIEW", amountPaise=200),
+                   dict(source="razorpay_test", status="RETRY_PENDING", amountPaise=300)])
+    docs("settlements", [dict(source="provider", amountPaise=400)])
+    monkeypatch.setattr(m, "indexed_totals", MagicMock(side_effect=m.FailedPrecondition("private")))
+    assert m.totals(workspace) == dict(cases=3, synthetic=1, providerPaise=400, reminderPaise=0,
+        review=dict(quantity=1, paise=200), pending=dict(quantity=1, paise=300), unmatched=2)
+    docs("cases", [dict(source="synthetic")] * 501)
+    with pytest.raises(m.HTTPException) as error:
+        m.totals(workspace)
+    assert error.value.detail == "report_index_required"

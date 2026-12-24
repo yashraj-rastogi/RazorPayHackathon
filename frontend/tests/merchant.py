@@ -9,6 +9,8 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width": 390, "height": 820})
         page.set_default_timeout(4000)
 
+        failures = [503]
+
         def respond(route):
             req = route.request
             if req.url.startswith("https://identitytoolkit.googleapis.com/"):
@@ -25,6 +27,8 @@ with sync_playwright() as pw:
                 if req.url.endswith("/integrations/razorpay-test"):
                     return route.fulfill(status=503, json={"code": "both_rejected", "probe": {"source": "RG_TEST_KEY_ID", "suffix": "abcd"}, "requestId": "a"*32})
                 if req.url.endswith("/report"):
+                    if failures:
+                        return route.fulfill(status=failures.pop(), json={"requestId": "b"*32, "detail": "private"})
                     return route.fulfill(json=dict(cases=4, synthetic=1, review=dict(quantity=1, paise=79900),
                                                     pending=dict(quantity=1, paise=20100), unmatched=0,
                                                     providerPaise=15000, reminderPaise=0))
@@ -81,6 +85,9 @@ with sync_playwright() as pw:
             page.get_by_text("Save review").click()
             page.get_by_text("Review saved").wait_for()
         page.get_by_text("Workspace report").click()
+        page.get_by_text("Workspace report failed (HTTP 503). Retry the report. Reference " + "b"*32).wait_for()
+        assert "private" not in page.locator("body").inner_text()
+        page.get_by_text("Workspace report", exact=True).click()
         page.get_by_text("4 cases · 1 synthetic").wait_for()
         page.get_by_text("₹1,000.00", exact=True).wait_for()
         page.get_by_text("Simulation", exact=True).wait_for()
