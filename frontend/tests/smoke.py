@@ -40,8 +40,23 @@ def check_viewport(browser, width):
         page.goto(BASE + path)
         page.get_by_text(label, exact=False).first.wait_for(timeout=5000)
         body = page.locator("body").inner_text()
-        assert path in ("/", "/merchant", "/simulate") or "Read-only demo" in body, path
+        assert path in ("/", "/merchant", "/simulate") or "read-only demo" in body.lower(), path
         assert "APPROVE RECOVERY" not in body and "SEED DEMO TELEMETRY" not in body
+        if path in ("/", "/dashboard", "/cockpit", "/docs"):
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path
+        if path == "/":
+            page.get_by_role("button", name="Replay event").click()
+            page.get_by_text("Duplicate ignored. Still one case.").wait_for(timeout=4000)
+            assert page.locator(".rg-tally b").all_text_contents() == ["2", "1", "1"]
+        if path == "/cockpit":
+            page.get_by_text("3 invoices · ₹1,597").wait_for(timeout=4000)
+            for label, invoice, value in [("Recovered", "demo-499", "499"),
+                                          ("In review", "demo-799", "799"),
+                                          ("Closed", "demo-299", "299")]:
+                page.get_by_role("button", name=label + " (1)", exact=True).click()
+                page.get_by_text("1 invoice · ₹" + value).wait_for(timeout=4000)
+                assert page.locator(".rg-row").count() == 1
+                assert page.locator(".rg-row").get_attribute("href") == "/cases/" + invoice
         if path == "/simulate":
             def click(label):
                 page.get_by_role("button", name=label, exact=True).click(timeout=4000)

@@ -2,9 +2,21 @@
 
 RevGuard is a recurring-payment recovery prototype. It tracks failed renewals, separates bank retries from merchant reminders, and records settlement evidence.
 
+[Engineering case study](docs/CASE_STUDY.md) · [Reproduce the benchmark](docs/CASE_STUDY.md#reproduce) · [Staging guide](docs/MERCHANT_STAGING.md)
+
 ## Try the ₹799 walkthrough
 
-Open **Try the ₹799 recovery demo** on the homepage or visit `/simulate`. Choose **Bank retries exhausted**, approve a mock reminder, simulate delivery and payment, then confirm the invoice match. Replay the callback to see why the total stays at ₹799. Reset and try a successful bank retry or a STOP reply.
+Run the demo with Node.js 24. No backend or API keys are needed.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [the local demo](http://localhost:5173/simulate).
+
+Choose **Bank retries exhausted**, approve a mock reminder, simulate delivery and payment, then confirm the invoice match. Replay the callback to see why the total stays at ₹799. Reset and try a successful bank retry or a STOP reply.
 
 | Environment | What runs |
 | --- | --- |
@@ -12,13 +24,19 @@ Open **Try the ₹799 recovery demo** on the homepage or visit `/simulate`. Choo
 | [Merchant staging](docs/MERCHANT_STAGING.md) | Firebase sign-in, isolated Firestore workspaces, synthetic events and audit history. Razorpay subscription access and external callbacks still need verification. |
 | Local sandbox | Legacy v1 routes disabled by default. Use fixtures and mock messaging. Optional Twilio and Gemini adapters require separate setup. |
 
+## Verification highlights
+
+- 100 new events and 100 replays produced 100 distinct actions with no request errors in one local Firestore emulator run.
+- The integration suite covers duplicate events, worker contention and 1,001 cases across 21 pages.
+- Browser tests exercise the demo at 390 px and 1,366 px and reject unexpected API requests.
+
 ## Local messaging checks
 
 Install `requirements-dev.txt` for the Twilio request validator. For signed sandbox callbacks set TWILIO_CALLBACK_BASE to the exact HTTPS origin of a dedicated test receiver, with no path or query. Route only the two callback paths to the local sandbox. Never expose the rest of the v1 API. The reply and delivery paths are `/api/v1/webhooks/twilio-reply` and `/api/v1/webhooks/twilio-status`. The sandbox requires a single consenting test customer matching TWILIO_TEST_PHONE_OVERRIDE and a configured WhatsApp sender. Keep MESSAGING_PROVIDER set to mock for offline tests. STOP disables outreach, independent of the model. It does not cancel a subscription.
 
 The following sections document the original hackathon prototype. See the [v2 development plan](docs/REVGUARD_V2_PLAN.md) for current scope.
 
-## Architecture
+## Legacy v1 architecture
 
 ```mermaid
 flowchart TD
@@ -70,7 +88,7 @@ BLOCKED checks always run before QUEUE_FOR_REVIEW checks.
 
 ## Setup
 
-### Prerequisites
+### Local sandbox prerequisites
 
 - Python 3.12
 - Node.js 24
@@ -131,6 +149,7 @@ python -m pytest backend/tests/test_webhook.py -v
 # With Node 24
 cd frontend
 npm ci
+node --test tests/simulation.test.js
 npm run lint -- --deny-warnings
 npm run build
 ```
@@ -146,8 +165,7 @@ both installs in fresh environments.
 
 Production builds and the default development UI show three synthetic cases.
 Open `/cases/demo-799` to inspect the review decision, then select Audit Trail.
-No credentials are required. This is a read-only preview. The interactive demo
-and authenticated merchant workspace are planned separately.
+No credentials are required for the sample dashboard or interactive simulation. The merchant workspace requires separate staging configuration.
 
 | Path | Expected response |
 | --- | --- |
@@ -168,7 +186,7 @@ project, mock messaging and test provider credentials. On the backend set
 in frontend/.env and restart both servers. Bind only to loopback. Never expose
 this unauthenticated development server through a tunnel. Production builds
 ignore the frontend switch. Vercel preview and production runtimes deny
-operational endpoints even if local opt-in is accidentally enabled.
+legacy v1 endpoints even if local opt-in is accidentally enabled.
 
 Local seeding accepts 1–250 generated events per request. The generator ships
 without the pre-generated data files. The root POST alias has been removed.
