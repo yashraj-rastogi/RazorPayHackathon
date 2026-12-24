@@ -4,6 +4,7 @@ import { HashRouter, Link, Navigate, Route, Routes, useParams, useLocation } fro
 import { useEffect } from 'react';
 import './index.css';
 import { Home, Architecture, Overview } from './pages/Showcase';
+import Demo from './pages/Workspace';
 import Simulation from './pages/Simulation';
 import { samples } from './sample';
 
@@ -28,6 +29,7 @@ function Pages() {
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return <Routes>
     <Route path="/" element={<Home/>}/>
+    <Route path="/demo" element={<Demo/>}/>
     <Route path="/simulate" element={<Simulation/>}/>
     <Route path="/cockpit" element={<Overview/>}/>
     <Route path="/docs" element={<Architecture/>}/>

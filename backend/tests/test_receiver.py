@@ -51,3 +51,34 @@ def test_callback_is_acknowledged_only_after_commit(receiver):
     assert failed.status_code == 503 and success.status_code == 200
     assert not failed.content and not success.content
     assert failed.headers["x-request-id"] != success.headers["x-request-id"]
+
+
+def exercise_receiver(db, workspace_id):
+    """Exercise the isolated HTTP app against an already bound emulator client."""
+    from backend.routers import razorpay_test as rp
+    from backend.routers.merchant import totals
+    from backend.tests.test_razorpay_test import invoice
+
+    assert os.environ.get("FIRESTORE_EMULATOR_HOST") == "127.0.0.1:8777"
+    root = db.collection("rgWorkspaces").document(workspace_id)
+    env = dict(ENV, RG_TEST_WORKSPACE=workspace_id, FIREBASE_CREDENTIALS_JSON="fixture")
+    del env["VERCEL_ENV"]
+    issued = dict(invoice, status="issued", amount_paid=0, amount_due=79900, payment_id=None)
+    with (patch.dict(os.environ, env, clear=True), patch.object(rp, "get_db", return_value=db),
+          patch.object(rp, "fetch", side_effect=[{"id": "sub_A", "status": "pending"},
+                                                 {"items": [issued]}, invoice]) as provider,
+          TestClient(app) as client):
+        for kind in ("pending", "charged"):
+            raw, headers = delivery(kind, "fixture-" + kind)
+            assert client.post(URL, content=raw+b" ", headers=headers).status_code == 403
+            for _ in range(2):
+                response = client.post(URL, content=raw, headers=headers)
+                assert response.status_code == 200 and not response.content
+            report = totals(root)
+            assert report["cases"] == 1
+            assert report["pending"]["paise"] == (79900 if kind == "pending" else 0)
+            assert report["providerPaise"] == (79900 if kind == "charged" else 0)
+            assert report["reminderPaise"] == 0
+        assert provider.call_count == 3
+        assert len(list(root.collection("events").stream())) == 2
+        assert len(list(root.collection("settlements").stream())) == 1

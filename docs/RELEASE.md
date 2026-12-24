@@ -11,8 +11,14 @@ The standalone build uses hash navigation and includes the homepage, example inv
 1. Confirm the commit passed both CI jobs. Record the last known good deployment and commit for rollback.
 2. Keep staging credentials scoped to Preview. Confirm the hosted production build receives VERCEL_ENV=production. CI injects a synthetic Firebase marker and fails if it appears in the production bundle.
 3. Review the staging workspace separately. The owner’s synthetic test must leave one case after two clicks. Keep real provider callbacks and outbound messaging disabled until independent verification.
-4. After release approval, check the production URL from a signed-out browser. Load /, /simulate, /cockpit, /cases/demo-799 and /docs directly. Confirm the merchant form is absent, the dashboard filters work, the STOP branch sends zero reminders, and the replay leaves one settlement.
+4. After release approval, check the production URL from a signed-out browser. Load /, /demo, /simulate, /cockpit, /cases/demo-799 and /docs directly. Confirm the merchant form is absent, the dashboard filters work, the STOP branch sends zero reminders, and the replay leaves one settlement.
 5. Confirm /api/health returns 200. The standalone demo has no backend dependency. A database-free deployment can return 503 on /api/ready. Use that probe only for environments that require Firestore.
+
+## Signed delivery checkpoint
+
+Run the Firestore emulator job before connecting a hosted receiver. Its isolated receiver test posts signed fixtures through HTTP, rejects altered bodies, replays pending and charged events, and checks one settlement and zero reminder credit. Provider responses are mocked. This does not test public reachability, the configured secret or actual Razorpay delivery.
+
+When ready, follow [the staging receiver guide](TEST_RECEIVER.md). Use a new Test Mode event for a known invoice. Verify the matching event type in the workspace and compare invoice currency, amount, payment status and audit history before claiming automated reconciliation. Keep the provider callback disabled in production. Disable the staging webhook before taking down the receiver.
 
 ## Monitor failures
 

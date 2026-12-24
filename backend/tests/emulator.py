@@ -81,6 +81,8 @@ def main():
     from backend.tests.test_razorpay_test import exercise_provider
     member.update({"role": "owner"})
     exercise_provider(db, root)
+    from backend.tests.test_receiver import exercise_receiver
+    exercise_receiver(db, uuid4().hex)
     from backend.routers.merchant import totals, page_cases, projected_totals
     assert projected_totals(root) == totals(root)
     empty = dict(quantity=0, paise=0)

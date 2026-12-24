@@ -1,5 +1,5 @@
 import {money} from "./recoveryPolicy";
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {ShieldCheck, LayoutDashboard, Layers, PlayCircle, BookOpen} from 'lucide-react';
 import RecoveryReport, {Recommendation} from './RecoveryReport';
@@ -7,11 +7,14 @@ import './Merchant.css';
 
 export function Workspace({children, demo=false}) {
   const {hash}=useLocation();
+  useEffect(()=>{
+    if (hash === '#queue' || hash === '#overview') document.getElementById(hash.slice(1))?.scrollIntoView();
+  },[hash]);
   return <div className="rg-work">
     <nav aria-label="Workspace">
       <Link to="/" className="work-logo"><ShieldCheck/>RevGuard</Link>
-      <a aria-current={hash!=="#queue"?"location":undefined} href="#overview"><LayoutDashboard/>Overview</a>
-      <a aria-current={hash==="#queue"?"location":undefined} href="#queue"><Layers/>Cases</a>
+      <Link aria-current={hash!=="#queue"?"location":undefined} to="#overview"><LayoutDashboard/>Overview</Link>
+      <Link aria-current={hash==="#queue"?"location":undefined} to="#queue"><Layers/>Cases</Link>
       <Link to="/simulate"><PlayCircle/>Simulator</Link>
       <Link to="/docs"><BookOpen/>Architecture</Link>
     </nav>

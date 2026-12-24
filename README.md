@@ -4,6 +4,12 @@ RevGuard is a recurring-payment recovery prototype. It tracks failed renewals, s
 
 [Engineering case study](docs/CASE_STUDY.md) · [Reproduce the benchmark](docs/CASE_STUDY.md#reproduce) · [Staging guide](docs/MERCHANT_STAGING.md)
 
+## Explore the merchant dashboard
+
+Select **Explore merchant dashboard** on the homepage. Inspect INV-1042 to see how retry status, opt-outs and recent contact affect a reminder draft. Simulate settlement and watch the fictional outstanding balance fall from ₹3,797 to ₹1,298. Reset to repeat.
+
+The demo runs entirely in the browser. A separate staging workspace imports eligible Razorpay test invoices on demand. External webhook delivery remains unverified. No live payments or customer messages are initiated by either walkthrough.
+
 ## Try the ₹799 walkthrough
 
 **Offline option** — Run `npm ci` followed by `npm run demo` inside `frontend`, then open `dist/portable/RevGuard-Demo.html`. See [release and monitoring checks](docs/RELEASE.md).
@@ -23,7 +29,7 @@ Choose **Bank retries exhausted**, approve a mock reminder, simulate delivery an
 | Environment | What runs |
 | --- | --- |
 | Public demo | In-memory simulation and a separate read-only dashboard. No sign-in, payment, messaging or model calls. |
-| [Merchant staging](docs/MERCHANT_STAGING.md) | Firebase sign-in, isolated Firestore workspaces, synthetic events and audit history. Razorpay subscription access and external callbacks still need verification. |
+| [Merchant staging](docs/MERCHANT_STAGING.md) | Firebase sign-in, isolated Firestore workspaces, synthetic events and audit history. Manual Razorpay Test Mode sync and saved invoice analytics. Signed callbacks are tested with fixtures. |
 | Local sandbox | Legacy v1 routes disabled by default. Use fixtures and mock messaging. Optional Twilio and Gemini adapters require separate setup. |
 
 ## Verification highlights
