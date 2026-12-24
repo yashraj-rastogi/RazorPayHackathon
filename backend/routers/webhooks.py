@@ -29,8 +29,7 @@ WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
 def _verify_signature(payload_bytes: bytes, signature: str, secret: str) -> bool:
     """Verify Razorpay HMAC-SHA256 webhook signature."""
     if not secret:
-        logger.warning("RAZORPAY_WEBHOOK_SECRET not set — skipping signature verification.")
-        return True  # Allow through in dev; lock down in production
+        return False
     expected = hmac.new(secret.encode(), payload_bytes, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature)
 
@@ -147,101 +146,64 @@ async def _handle_payment_link_paid(payload: dict):
         # Do NOT re-raise — we must return 200
 
 
+async def signed_form(request, endpoint):
+    from backend import config
+    from backend.providers.twilio_provider import SID
+    from twilio.request_validator import RequestValidator
+
+    base = os.getenv("TWILIO_CALLBACK_BASE", "").rstrip("/")
+    if not base.startswith("https://") or not config.TWILIO_AUTH_TOKEN or not config.TWILIO_ACCOUNT_SID:
+        raise HTTPException(403)
+    if request.url.query or request.headers.get("content-type", "").split(";")[0] != "application/x-www-form-urlencoded":
+        raise HTTPException(400)
+    form = await request.form()
+    signature = request.headers.get("x-twilio-signature", "")
+    url = base + "/api/v1/webhooks/" + endpoint
+    if (not signature or len(form.multi_items()) != len(form)
+            or not RequestValidator(config.TWILIO_AUTH_TOKEN).validate(url, dict(form), signature)
+            or form.get("AccountSid") != config.TWILIO_ACCOUNT_SID
+            or not SID.fullmatch(form.get("MessageSid", ""))):
+        raise HTTPException(403)
+    return form
+
+
+@router.post("/twilio-status")
+async def twilio_status(request: Request):
+    from backend.providers.twilio_provider import track
+    from starlette.concurrency import run_in_threadpool
+    form = await signed_form(request, "twilio-status")
+    await run_in_threadpool(track, form["MessageSid"], form.get("MessageStatus"))
+    return Response(status_code=204)
+
+
 @router.post("/twilio-reply")
 async def twilio_reply_webhook(request: Request):
-    """
-    Handle inbound WhatsApp replies from Twilio.
-
-    Twilio sends form-urlencoded POST with:
-    - Body: the message text
-    - From: whatsapp:+91...
-    - To: whatsapp:+14155238886
-
-    We extract intent (PAY_NOW, STOP, ASK_TO_DELAY, CONFUSED, OTHER)
-    and act accordingly. STOP → opt-out. CONFUSED → flag for review.
-    PAY_NOW / ASK_TO_DELAY → log only (no financial action).
-    """
-    form = await request.form()
+    from backend import config
+    from backend.services.recovery import handle_customer_reply
+    form = await signed_form(request, "twilio-reply")
+    ack = Response(content="<Response></Response>", media_type="application/xml")
     body = form.get("Body", "")
-    from_number = form.get("From", "")
-
-    if not body:
-        logger.warning("Twilio reply webhook: empty body.")
-        return Response(content="<Response></Response>", media_type="application/xml", status_code=200)
-
-    logger.info("Inbound WhatsApp reply from %s: %s", from_number, body[:100])
-
-    # Find the most recent case associated with this phone number
-    phone_clean = from_number.replace("whatsapp:", "").strip()
-    case_id = None
-    customer_id = None
-
+    phone = config.TWILIO_TEST_PHONE_OVERRIDE
+    sender = (config.TWILIO_WHATSAPP_NUMBER or "").removeprefix("whatsapp:")
+    if (not body or not phone or not sender or form.get("From") != "whatsapp:" + phone
+            or form.get("To") != "whatsapp:" + sender):
+        return ack
+    customers = query_collection("customers", filters=[("phone", "==", phone)], limit=2)
+    if len(customers) != 1:
+        return ack
+    customer = customers[0]["customer_id"]
+    cases = query_collection("recovery_cases", filters=[("customer_id", "==", customer)], limit=2)
+    from backend.services.recovery import is_stop
+    if len(cases) != 1 and not is_stop(body):
+        return ack
+    case_id = cases[0]["case_id"] if len(cases) == 1 else "UNASSIGNED"
+    from backend.db.firestore import get_db
+    from google.api_core.exceptions import AlreadyExists
+    receipt = get_db().collection("inbound_replies").document(form["MessageSid"])
     try:
-        # Try both formats: with '+' and without '+'
-        search_phones = [phone_clean]
-        if not phone_clean.startswith("+"):
-            search_phones.append(f"+{phone_clean}")
-        else:
-            search_phones.append(phone_clean.lstrip("+"))
-
-        customers = []
-        for sp in search_phones:
-            customers = query_collection("customers", filters=[("phone", "==", sp)], limit=1)
-            if customers:
-                break
-
-        if customers:
-            customer_id = customers[0].get("customer_id")
-            # Find most recent open case for this customer
-            cases = query_collection(
-                "recovery_cases",
-                filters=[("customer_id", "==", customer_id)],
-                limit=1,
-            )
-            if cases:
-                case_id = cases[0].get("case_id")
-
-        # In test mode / sandbox override, fallback to most recent case if not found
-        if not case_id:
-            recent_cases = query_collection("recovery_cases", limit=1)
-            if recent_cases:
-                case_id = recent_cases[0].get("case_id")
-                customer_id = recent_cases[0].get("customer_id")
-                logger.info("Sandbox fallback: mapped inbound reply to recent case %s", case_id)
-
-    except Exception as exc:
-        logger.warning("Could not find customer/case for phone %s: %s", phone_clean, exc)
-
-    if not case_id or not customer_id:
-        logger.info("No matching case found for reply from %s — logging only.", from_number)
-        write_audit(
-            action=AuditAction.REPLY_RECEIVED,
-            stage="customer",
-            case_id=case_id or "UNKNOWN",
-            details={"from": from_number, "body_preview": body[:80], "matched": False},
-        )
-        return Response(content="<Response></Response>", media_type="application/xml", status_code=200)
-
-    # Process reply via recovery service
-    result = {}
-    try:
-        from backend.services.recovery import handle_customer_reply
-        result = handle_customer_reply(
-            reply_text=body,
-            case_id=case_id,
-            customer_id=customer_id,
-            sender_phone=phone_clean,
-        )
-        logger.info("Reply processed for case %s: intent=%s, confidence=%.2f",
-                     case_id, result.get("intent"), result.get("confidence", 0))
-    except Exception as exc:
-        logger.error("Error processing customer reply for case %s: %s", case_id, exc)
-
-    # Return TwiML response: if a reply message was generated, Twilio dispatches it directly to the sender
-    if result.get("message"):
-        from xml.sax.saxutils import escape
-        safe_msg = escape(result["message"])
-        twiml = f'<?xml version="1.0" encoding="UTF-8"?><Response><Message>{safe_msg}</Message></Response>'
-        return Response(content=twiml, media_type="application/xml", status_code=200)
-
-    return Response(content='<?xml version="1.0" encoding="UTF-8"?><Response></Response>', media_type="application/xml", status_code=200)
+        receipt.create({"received": now_utc()})
+    except AlreadyExists:
+        if not is_stop(body):
+            return ack
+    handle_customer_reply(body, case_id, customer, sender_phone=phone)
+    return ack

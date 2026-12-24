@@ -1,39 +1,22 @@
 # RevGuard
 
-> AI-powered recovery controller for failed recurring payments and UPI mandate auto-debits.
+RevGuard is a recurring-payment recovery prototype. It tracks failed renewals, separates bank retries from merchant reminders, and records settlement evidence.
 
-**Deadline**: 5 September 2026 | **Hackathon**: Razorpay BUILDATHON
+## Try the ₹799 walkthrough
 
----
+Open **Try the ₹799 recovery demo** on the homepage or visit `/simulate`. Choose **Bank retries exhausted**, approve a mock reminder, simulate delivery and payment, then confirm the invoice match. Replay the callback to see why the total stays at ₹799. Reset and try a successful bank retry or a STOP reply.
 
-## Problem Statement
+| Environment | What runs |
+| --- | --- |
+| Public demo | In-memory simulation and a separate read-only dashboard. No sign-in, payment, messaging or model calls. |
+| [Merchant staging](docs/MERCHANT_STAGING.md) | Firebase sign-in, isolated Firestore workspaces, synthetic events and audit history. Razorpay subscription access and external callbacks still need verification. |
+| Local sandbox | Legacy v1 routes disabled by default. Use fixtures and mock messaging. Optional Twilio and Gemini adapters require separate setup. |
 
-Recurring payments fail. Banks time out, funds run low, mandates lapse. In fact, **over 40% of subscription churn is involuntary** — caused by technical glitches rather than customer intent to cancel.
+## Local messaging checks
 
-- **For Businesses:** Each failure is silent revenue leakage. Most merchants lack an automated, safe system to recover it without expensive human call centers or spamming customers.
-- **For Everyday Consumers:** Subscribers face abrupt service interruptions (e.g. EdTech access locked, health insurance lapsing, OTT suspended) followed by aggressive, robotic collection emails.
+Install `requirements-dev.txt` for the Twilio request validator. For signed sandbox callbacks set TWILIO_CALLBACK_BASE to the exact HTTPS origin of a dedicated test receiver, with no path or query. Route only the two callback paths to the local sandbox. Never expose the rest of the v1 API. The reply and delivery paths are `/api/v1/webhooks/twilio-reply` and `/api/v1/webhooks/twilio-status`. The sandbox requires a single consenting test customer matching TWILIO_TEST_PHONE_OVERRIDE and a configured WhatsApp sender. Keep MESSAGING_PROVIDER set to mock for offline tests. STOP disables outreach, independent of the model. It does not cancel a subscription.
 
-RevGuard is an intelligent recovery controller that monitors failed recurring debits, diagnoses the root cause, and automatically recovers safe cases via Razorpay Payment Links on WhatsApp while routing uncertain or high-value cases to a human review queue.
-
----
-
-## Ecosystem Architecture & Real-World Data Sourcing
-
-RevGuard is **B2B middleware** designed for merchants running recurring billing and UPI Autopay on Razorpay:
-
-- **Where do we get failed payment data?**  
-  Directly from Razorpay's Core Gateway via automated webhooks (`POST /api/v1/webhooks/razorpay` on events like `payment.failed`, `subscription.charged_failed`). The payload supplies transaction amount, exact failure code, attempt count, and subscription ID.
-- **How do we get the customer's WhatsApp number?**  
-  Captured during the customer's initial signup and mandate checkout on the merchant app. Razorpay's webhook delivers the customer's registered phone number (`contact` in E.164 format) alongside their explicit regulatory WhatsApp notification consent (`whatsapp_opt_in: true`).
-- **How does RevGuard protect the everyday consumer?**
-  1. **Zero Service Disruption:** Recovers failed debits before subscriptions get abruptly terminated.
-  2. **Empathetic, Non-Aggressive Communication:** Generates polite, transparent messages in English, Hindi, or Hinglish on WhatsApp explaining *why* the auto-debit failed.
-  3. **1-Click WhatsApp Resolution:** Delivers a secure Razorpay Payment Link for instant 10-second payment via Google Pay, PhonePe, or UPI.
-  4. **Consumer Autonomy & Consent:** Replying `"STOP"` immediately blocks outreach and suppresses further charges.
-
-👉 *Read the full [Business, Consumer & Data Architecture Guide](docs/business-and-data-architecture.md) for sequence diagrams and payload structures.*
-
----
+The following sections document the original hackathon prototype. See the [v2 development plan](docs/REVGUARD_V2_PLAN.md) for current scope.
 
 ## Architecture
 
