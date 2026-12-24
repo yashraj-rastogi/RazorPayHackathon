@@ -15,6 +15,10 @@ with sync_playwright() as pw:
                 return route.fulfill(json={"idToken": "fixture", "expiresIn": "3600"})
             if req.url.startswith(base + "/api/"):
                 assert req.headers["authorization"] == "Bearer fixture"
+                if req.url.endswith("/integrations/razorpay-test/lookup"):
+                    assert role == "owner" and req.post_data_json == {"subscriptionId": "sub_A"}
+                    return route.fulfill(json=dict(status="pending", webhookConfigured=True,
+                                                   received=["subscription.pending"]))
                 if req.url.endswith("/integrations/razorpay-test"):
                     return route.fulfill(status=503, json={"code": "both_rejected", "probe": {"source": "RG_TEST_KEY_ID", "suffix": "abcd"}, "requestId": "a"*32})
                 if req.url.endswith("/report"):
@@ -54,6 +58,10 @@ with sync_playwright() as pw:
         if role == "owner":
             page.get_by_text("Check Razorpay test connection").click()
             page.get_by_text("Using RG_TEST_KEY_ID ending in abcd").wait_for()
+            page.get_by_text("Verify a test subscription").click()
+            page.get_by_label("Razorpay subscription ID").fill("sub_A")
+            page.get_by_text("Check subscription status").click()
+            page.get_by_text("Recorded event types for this subscription · subscription.pending").wait_for()
             button.click()
             page.get_by_text("Reserved one check").wait_for()
         else:

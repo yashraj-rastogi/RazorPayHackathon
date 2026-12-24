@@ -184,3 +184,38 @@ def test_compare_same_pair_only(secret, expected):
         assert failure.value.probe == {"source": "RAZORPAY_KEY_ID", "suffix": "mple"}
         assert fetch.call_count == (1 if expected == "secret_format" else 2)
         assert all(call.args[0] == ("rzp_test_Example", secret) for call in fetch.call_args_list)
+
+
+@pytest.mark.parametrize("role,workspace", [("viewer", "demoA"), ("operator", "demoA"), ("owner", "other")])
+def test_lookup_denies_unassigned_roles(role, workspace):
+    from backend.routers import merchant
+    from types import SimpleNamespace
+    with (patch.dict("os.environ", ENV), patch.object(merchant, "get_db"),
+          patch.object(merchant, "scope", return_value=(SimpleNamespace(id=workspace), role)),
+          patch.object(rp, "fetch") as fetch):
+        with pytest.raises(rp.HTTPException) as error:
+            merchant.lookup_subscription(merchant.SubscriptionLookup(subscriptionId="sub_A"), "u")
+        assert error.value.status_code == 403
+        fetch.assert_not_called()
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_lookup_filters_events_and_private_fields(configured):
+    from backend.routers import merchant
+    from unittest.mock import MagicMock
+    workspace = MagicMock(id="demoA")
+    items = [MagicMock() for _ in range(3)]
+    for row, account, kind in zip(items, ["acc_Example", "acc_Example", "acc_Other"],
+                                  ["subscription.pending", "subscription.pending", "subscription.charged"]):
+        row.to_dict.return_value = dict(account=account, kind=kind)
+    workspace.collection.return_value.where.return_value.select.return_value.stream.return_value = items
+    env = ENV if configured else {**ENV, "RG_TEST_WEBHOOK_SECRET": ""}
+    with (patch.dict("os.environ", env), patch.object(merchant, "get_db"),
+          patch.object(merchant, "scope", return_value=(workspace, "owner")),
+          patch.object(rp, "fetch", return_value=dict(id="sub_A", status="pending", email="private")) as fetch):
+        result = merchant.lookup_subscription(merchant.SubscriptionLookup(subscriptionId="sub_A"), "u")
+        assert result == {"status": "pending", "webhookConfigured": configured,
+                          "received": ["subscription.pending"] if configured else []}
+        fetch.assert_called_once_with(("rzp_test_Example", "fixture"), "subscriptions/sub_A")
+        if not configured:
+            workspace.collection.assert_not_called()

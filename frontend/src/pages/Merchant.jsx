@@ -26,6 +26,7 @@ const probeErrors = {
   secret_format: 'Subscriptions returned 401. Check the test secret for quotes, spaces, or a pasted key ID.',
   credentials_rejected: 'Razorpay rejected authentication. Check that the test key and secret belong to the same pair.',
   subscriptions_denied: 'Razorpay denied access to Subscriptions. Check test account permissions.',
+  provider_not_found: 'Subscription not found. Check the subscription ID and Test Mode account.',
   request_rejected: 'Razorpay rejected the subscriptions request (400). Check test account access.',
   rate_limited: 'Razorpay rate limit reached. Wait a minute before retrying.',
   provider_timeout: 'Razorpay timed out. Retry shortly.',
@@ -44,7 +45,7 @@ async function api(token, path, command) {
     options.body = JSON.stringify(command.body);
   }
   const res = await fetch('/api/v2/' + path, options);
-  if (!res.ok && path === 'integrations/razorpay-test' && res.status !== 401) {
+  if (!res.ok && path.startsWith('integrations/razorpay-test') && res.status !== 401) {
     const {code, requestId, probe} = await res.json().catch(() => ({}));
     const fallback = res.status === 403 ? 'Sign in as the configured test workspace owner.'
       : 'Connection check failed (HTTP ' + res.status + '). Refresh the workspace and retry.';
@@ -122,6 +123,18 @@ export default function Merchant() {
     setSession(old => old && {...old, items: [...old.items, ...page.items], nextCursor: page.nextCursor});
   }
 
+  function lookup(event) {
+    event.preventDefault();
+    const subscriptionId = event.currentTarget.elements.subscriptionId.value.trim();
+    setSession(old => old && {...old, lookup: null});
+    run(async () => {
+      const result = await api(session.token, 'integrations/razorpay-test/lookup', {
+        key: crypto.randomUUID(), body: {subscriptionId},
+      });
+      setSession(old => old && {...old, lookup: result});
+    });
+  }
+
   async function report() {
     const data = await api(session.token, 'report');
     setSession(old => old && {...old, report: data});
@@ -170,7 +183,7 @@ export default function Merchant() {
         <button className="btn" disabled={busy} onClick={() => run(async () => {
           const member = await api(session.token, 'me');
           const {items, nextCursor} = await api(session.token, 'cases');
-          setSession(old => old && {...old, member, items, nextCursor, report: null, history: null});
+          setSession(old => old && {...old, member, items, nextCursor, lookup: null, report: null, history: null});
           setPending(null);
         })}>Refresh</button>
         {session.member.role === 'owner' && <button className="btn" disabled={busy}
@@ -182,6 +195,26 @@ export default function Merchant() {
           })}>Check Razorpay test connection</button>}
         <button className="btn" disabled={busy} onClick={() => run(report)}>Workspace report</button>
         </div>
+        {session.member.role === 'owner' && <details style={{marginTop: '1.5rem'}}>
+          <summary style={{cursor: 'pointer'}}>Verify a test subscription</summary>
+          <form onSubmit={lookup}>
+            <label>Razorpay subscription ID
+              <input name="subscriptionId" required pattern="sub_[A-Za-z0-9]{1,64}"
+                placeholder="sub_…" autoComplete="off" disabled={busy}
+                onChange={() => setSession(old => old && {...old, lookup: null})}/>
+            </label>
+            <button className="btn" disabled={busy}>Check subscription status</button>
+          </form>
+          {session.lookup && <section role="status">
+            <p>Razorpay status · <strong>{session.lookup.status}</strong></p>
+            <p>{!session.lookup.webhookConfigured
+              ? 'Webhook settings incomplete. Delivery is unverified.'
+              : session.lookup.received.length
+                ? 'Recorded event types for this subscription · ' + session.lookup.received.join(', ')
+                : 'No matching webhook recorded for this subscription.'}</p>
+            <small>Read-only check. Event types cover all billing cycles.</small>
+          </section>}
+        </details>}
         {session.report && <section className="merchant-report">
           <h3>All-time test results</h3>
           <p>{session.report.cases} cases · {session.report.synthetic} synthetic · {session.report.unmatched} flagged events</p>

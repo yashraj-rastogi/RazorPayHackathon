@@ -224,3 +224,45 @@ def check_razorpay(uid=Depends(identity)):
     if not isinstance(result, dict) or not isinstance(result.get("items"), list):
         raise razorpay_test.ProbeError("provider_response")
     return {"mode": "test", "subscriptions": "reachable"}
+
+
+class SubscriptionLookup(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    subscriptionId: str = Field(pattern=r"^sub_[A-Za-z0-9]{1,64}$")
+
+
+@router.post("/integrations/razorpay-test/lookup")
+def lookup_subscription(body: SubscriptionLookup, uid=Depends(identity)):
+    """Keep IDs out of request URLs. Read status and signed event evidence only."""
+    from backend.routers import razorpay_test as rp
+
+    workspace, role = scope(get_db(), uid)
+    if role != "owner":
+        raise HTTPException(403)
+    assigned, auth = rp.probe_settings()
+    if workspace.id != assigned:
+        raise HTTPException(403)
+    sub = body.subscriptionId
+    info = rp.fetch(auth, "subscriptions/" + sub)
+    if not isinstance(info, dict) or info.get("id") != sub or info.get("status") not in (
+        "created", "authenticated", "active", "pending", "halted", "cancelled",
+        "completed", "expired", "paused",
+    ):
+        raise rp.ProbeError("provider_response")
+
+    result = {"status": info["status"], "webhookConfigured": False, "received": []}
+    try:
+        account, mapped, _, _ = rp.settings()
+    except HTTPException:
+        return result
+    if mapped != workspace.id:
+        return result
+    result["webhookConfigured"] = True
+    rows = workspace.collection("events").where(filter=FieldFilter("subscriptionId", "==", sub))
+    kinds = set()
+    for row in rows.select(["account", "kind"]).stream():
+        data = row.to_dict()
+        if data.get("account") == account and data.get("kind") in rp.KINDS:
+            kinds.add(data["kind"])
+    result["received"] = sorted(kinds)
+    return result

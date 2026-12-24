@@ -71,7 +71,7 @@ def fetch(auth, path, **params):
         res = requests.get("https://api.razorpay.com/v1/" + path, auth=auth, params=params,
                            timeout=(2, 3), allow_redirects=False)
         if res.status_code != 200:
-            codes = {400: "request_rejected", 401: "credentials_rejected",
+            codes = {404: "provider_not_found", 400: "request_rejected", 401: "credentials_rejected",
                      403: "subscriptions_denied", 429: "rate_limited"}
             raise ProbeError(codes.get(res.status_code, "provider_error"))
         return res.json()

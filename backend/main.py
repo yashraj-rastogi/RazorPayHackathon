@@ -53,7 +53,7 @@ for router in (events, cases, dashboard, webhooks, metrics, simulate):
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
     if (isinstance(exc, razorpay_test.ProbeError)
-            and request.url.path == "/api/v2/integrations/razorpay-test"):
+            and request.url.path in ("/api/v2/integrations/razorpay-test", "/api/v2/integrations/razorpay-test/lookup")):
         request.state.probe_code = exc.detail
         if hasattr(exc, "probe"):
             request.state.probe = exc.probe
