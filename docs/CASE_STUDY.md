@@ -46,4 +46,4 @@ Both scripts use random workspaces in the local demo project. The integration su
 
 ## Boundaries
 
-The public demo runs without external accounts. Staging verified a synthetic ₹799 case with two delivery records. Razorpay test Payments access succeeded while Subscriptions returned 401. Real subscription reconciliation, hosted workers, Twilio delivery and Gemini output remain unverified. No revenue impact is claimed.
+The public demo runs without external accounts. Staging verified a synthetic ₹799 case with two delivery records. The staging owner subsequently imported a separate pending ₹799 Razorpay Test Mode invoice. The report showed ₹799 outstanding and ₹0 settled, excluding the synthetic case. Real subscription reconciliation, hosted workers, Twilio delivery and Gemini output remain unverified. No revenue impact is claimed.

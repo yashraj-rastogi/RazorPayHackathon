@@ -57,3 +57,24 @@
 .rg-story{max-width:760px;font-size:18px}
 .rg-story h2{margin-top:30px}
 @media(max-width:840px){.rg-hero,.rg-strip{grid-template-columns:1fr;gap:30px}.rg-hero h1{font-size:clamp(40px,9.8vw,68px)}.rg-board{padding-top:32px}.rg nav{padding:14px 0}.rg nav div{font-size:14px;gap:6px 16px}.rg-links{font-size:15px}.rg .rg-row{grid-template-columns:1fr auto;gap:10px;padding:14px}.rg-row span,.rg-row>svg{display:none}.rg-summary{padding:18px}.rg-key{display:grid;gap:7px}.rg-heading{margin-top:28px}.rg-filters button{padding:9px 11px}.rg-line{font-size:11px}}
+
+.rg-hero .rg-board { padding:34px 18px 20px; background-color:#10294d; }
+.rg-hero .rg-ticket { transform:rotate(-1deg); }
+.rg-dot.paid { background:#caf1e4; }
+.rg-dot.stopped { background:#f6dcd9; }
+.rg-outcomes { display:flex; gap:4px; margin-top:28px; padding:4px; background:#081e3c; border-radius:12px; }
+.rg .rg-outcomes button { background:transparent; border:0; font-size:14px; padding:10px 14px; color:white; box-shadow:none; }
+.rg .rg-outcomes [aria-pressed=true] { background:#ffbf59; color:#10294d; }
+.rg .rg-outcomes button:focus-visible { outline-color:white; }
+.rg-board .rg-caption { margin-top:12px; min-height:32px; }
+.rg-proof { display:grid; grid-template-columns:repeat(3,1fr) auto; align-items:center; gap:14px; padding:22px 26px; background:#e6edf4; color:#234264; border-radius:16px; font-size:14px; }
+.rg-proof strong { display:block; font-size:29px; letter-spacing:-.04em; color:var(--ink); }
+.rg-proof + .rg-strip { border:none; }
+.rg-strip a { margin-top:14px; font-size:14px; text-decoration:underline; text-underline-offset:4px; }
+@media(max-width:840px){
+  .rg-proof { grid-template-columns:repeat(3,minmax(0,1fr)); padding:16px; font-size:13px; }
+  .rg-proof a { grid-column:1/-1; }
+  .rg-hero .rg-kicker { font-size:11px; }
+  .rg-hero .rg-ticket { padding:17px; }
+  .rg .rg-outcomes button { padding:10px; }
+}

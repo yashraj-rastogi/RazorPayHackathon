@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ShieldCheck, Repeat2, Check, Clock3, Ban, Layers, LockKeyhole, FileCheck2 } from 'lucide-react';
+import { move, start } from '../rehearsal';
 import { samples } from '../sample';
 import './Showcase.css';
 
@@ -26,18 +27,24 @@ function Top({active}) {
 
 function Ticket() {
   const [count, setCount] = useState(1);
+  const [outcome, choose] = useState('pending');
+  const state = ({pending:[], paid:['bank'], stopped:['halt','stop']})[outcome].reduce(move,start());
   return <section className="rg-board" aria-label="Duplicate event illustration">
     <div className="rg-ticket">
-      <div className="rg-line"><span>RENEWAL / 0799</span><span className="rg-dot">In review</span></div>
+      <div className="rg-line"><span>RENEWAL / 0799</span><span className={'rg-dot '+outcome}>{state.paidBy?'Settled':state.optedOut?'Opted out':'Pending'}</span></div>
       <strong>₹799<span>.00</span></strong>
-      <p>Monthly subscription</p>
+      <p>Monthly renewal · {state.paidBy?'₹0 outstanding':'₹799 outstanding'}</p>
       <div className="rg-cut"/>
       <div className="rg-tally" aria-live="polite">
         <div><b>{count}</b>Events</div><div><b>1</b>Invoice</div><div><b>1</b>Case</div>
       </div>
       <button onClick={() => setCount(n => n + 1)}><Repeat2 size={19}/>Replay event</button>
     </div>
-    <div className="rg-caption" aria-live="polite">{count > 1 ? 'Duplicate ignored. Still one case.' : 'Sample data · Replay to test deduplication'}</div>
+    <div className="rg-outcomes" role="group" aria-label="Sample outcome">
+      {[['pending','Pending'],['paid','Bank pays'],['stopped','STOP']].map(([id,label])=>
+        <button key={id} aria-pressed={outcome===id} onClick={()=>{choose(id);setCount(1);}}>{label}</button>)}
+    </div>
+    <div className="rg-caption" aria-live="polite">{count > 1 ? 'Duplicate ignored. Still one case.' : state.history.at(-1)}</div>
   </section>;
 }
 
@@ -46,22 +53,28 @@ export function Home() {
     <Top/>
     <div className="rg-hero">
       <section>
-        <div className="rg-kicker">Subscription recovery</div>
-        <h1>One renewal.<br/>One <em>recovery.</em></h1>
-        <p>When a recurring payment fails, RevGuard checks for bank retries, respects customer opt-outs and counts a recovery only after the invoice is settled.</p>
+        <div className="rg-kicker">Subscription recovery · Interactive demo</div>
+        <h1>One invoice.<br/>One <em>case.</em></h1>
+        <p>A ₹799 renewal fails. Should you wait for the bank, remind the customer, or close the case? See how RevGuard handles each decision.</p>
         <div className="rg-links">
           <Link className="rg-cta" to="/simulate">Try the ₹799 demo <ArrowRight size={20}/></Link>
           <Link to="/demo">Explore merchant dashboard <ArrowUpRight size={17}/></Link>
-          <Link to="/cases/demo-799">Inspect sample case</Link>
+
         </div>
-        <small>No sign-in, real charges or customer messages.</small>
+        <small>Fictional data · No login, charges or messages.</small>
       </section>
       <Ticket/>
     </div>
+    <section className="rg-proof" aria-label="Local Firestore emulator benchmark">
+      <div><strong>200</strong> event submissions</div>
+      <div><strong>100</strong> replayed events</div>
+      <div><strong>100</strong> distinct actions</div>
+      <Link to="/docs">Local emulator benchmark <ArrowRight size={16}/></Link>
+    </section>
     <section className="rg-strip">
-      <div><Layers/><h2>One case per invoice</h2><p>Repeated events share one case, even if their delivery IDs differ.</p></div>
-      <div><LockKeyhole/><h2>Consent before contact</h2><p>Try a STOP reply. It blocks further reminders without waiting for an AI decision.</p></div>
-      <div><FileCheck2/><h2>Proof before credit</h2><p>Compare a bank retry with a payment after a reminder. Check what happens when amounts differ.</p></div>
+      <div><Layers/><h2>One case per invoice</h2><p>Repeated events share one case, even if their delivery IDs differ.</p><Link to="/cases/demo-799">Inspect sample case</Link></div>
+      <div><LockKeyhole/><h2>Consent before contact</h2><p>Try a STOP reply. It blocks further reminders in the simulator.</p><Link to="/simulate">Test an opt-out</Link></div>
+      <div><FileCheck2/><h2>Proof before credit</h2><p>Compare a bank retry with a payment after a reminder. Check what happens when amounts differ.</p><Link to="/demo">Review invoices</Link></div>
     </section>
     <footer>Built by Yashraj Rastogi <Link to="/docs">Explore the engineering <ArrowRight size={16}/></Link></footer>
   </main>;
@@ -116,7 +129,7 @@ export function Architecture() {
       <h2>What the benchmark measured</h2>
       <p>Eight concurrent clients submitted 100 distinct synthetic invoices and replayed all 100. The local Firestore emulator recorded 100 distinct actions with zero request errors. The 95th percentile was 87.21 ms for new invoices and 63.90 ms for replays. This measures the transaction layer only.</p>
       <h2>What still needs external verification</h2>
-      <p>Razorpay Payments accepted the test credentials. Subscriptions returned HTTP 401. External subscription callbacks, WhatsApp delivery and hosted background workers remain unverified. The public demo uses no provider credentials.</p>
+      <p>The staging workspace imported a pending ₹799 invoice through the Razorpay Test Mode API. Manual sync reads invoice data without initiating a payment. External subscription callbacks, WhatsApp delivery and hosted background workers remain unverified. The public demo uses no provider credentials.</p>
       <div className="rg-links"><Link to="/cockpit">Browse sample cases <ArrowRight size={18}/></Link><a href={repo}>View repository <ArrowUpRight size={17}/></a></div>
     </div>
   </main>;

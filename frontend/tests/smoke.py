@@ -79,6 +79,12 @@ def check_viewport(browser, width):
             page.get_by_role("button", name="Replay event").click()
             page.get_by_text("Duplicate ignored. Still one case.").wait_for(timeout=4000)
             assert page.locator(".rg-tally b").all_text_contents() == ["2", "1", "1"]
+            page.get_by_role("button",name="Bank pays",exact=True).click()
+            page.get_by_text("Bank retry succeeded before outreach.").wait_for()
+            page.get_by_role("button",name="STOP",exact=True).click()
+            page.get_by_text("STOP received. Consent withdrawn.").wait_for()
+            page.get_by_text("Monthly renewal · ₹799 outstanding").wait_for()
+            assert page.locator(".rg-tally b").all_text_contents() == ["1","1","1"]
         if path == "/cockpit":
             page.get_by_text("3 invoices · ₹1,597").wait_for(timeout=4000)
             for label, invoice, value in [("Recovered", "demo-499", "499"),

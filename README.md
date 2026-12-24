@@ -2,7 +2,7 @@
 
 RevGuard is a recurring-payment recovery prototype. It tracks failed renewals, separates bank retries from merchant reminders, and records settlement evidence.
 
-[Engineering case study](docs/CASE_STUDY.md) · [Reproduce the benchmark](docs/CASE_STUDY.md#reproduce) · [Staging guide](docs/MERCHANT_STAGING.md)
+[Portfolio walkthrough](docs/PORTFOLIO.md) · [Engineering case study](docs/CASE_STUDY.md) · [Reproduce the benchmark](docs/CASE_STUDY.md#reproduce) · [Staging guide](docs/MERCHANT_STAGING.md)
 
 ## Explore the merchant dashboard
 
