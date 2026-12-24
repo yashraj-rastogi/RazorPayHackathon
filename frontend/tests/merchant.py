@@ -16,7 +16,7 @@ with sync_playwright() as pw:
             if req.url.startswith(base + "/api/"):
                 assert req.headers["authorization"] == "Bearer fixture"
                 if req.url.endswith("/integrations/razorpay-test"):
-                    return route.fulfill(status=503, json={"code": "credentials_rejected", "requestId": "a"*32})
+                    return route.fulfill(status=503, json={"code": "both_rejected", "probe": {"source": "RG_TEST_KEY_ID", "suffix": "abcd"}, "requestId": "a"*32})
                 if req.url.endswith("/me"):
                     return route.fulfill(json={"workspaceId": "demo", "role": role})
                 if req.url.endswith("/sandbox/events"):
@@ -47,7 +47,7 @@ with sync_playwright() as pw:
         button = page.get_by_text("Run ₹799 test")
         if role == "owner":
             page.get_by_text("Check Razorpay test connection").click()
-            page.get_by_text("Razorpay rejected authentication").wait_for()
+            page.get_by_text("Using RG_TEST_KEY_ID ending in abcd").wait_for()
             button.click()
             page.get_by_text("Reserved one check").wait_for()
         else:

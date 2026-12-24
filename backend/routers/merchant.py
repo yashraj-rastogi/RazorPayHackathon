@@ -160,7 +160,30 @@ def check_razorpay(uid=Depends(identity)):
     assigned, auth = razorpay_test.probe_settings()
     if assigned != workspace.id:
         raise HTTPException(403)
-    result = razorpay_test.fetch(auth, "subscriptions", count=1)
+    try:
+        result = razorpay_test.fetch(auth, "subscriptions", count=1)
+    except razorpay_test.ProbeError as exc:
+        if exc.detail != "credentials_rejected":
+            raise
+        key, secret = auth
+        source = "RG_TEST_KEY_ID" if "RG_TEST_KEY_ID" in os.environ else "RAZORPAY_KEY_ID"
+        if (not secret.isascii() or any(c.isspace() for c in secret)
+                or secret.startswith(("'", '"')) or secret.endswith(("'", '"'))
+                or secret == key or secret.startswith("rzp_")):
+            code = "secret_format"
+        else:
+            # Same test pair, one read-only comparison. Never retry with another pair.
+            try:
+                comparison = razorpay_test.fetch(auth, "payments", count=1)
+            except razorpay_test.ProbeError as other:
+                code = ("both_rejected" if other.detail == "credentials_rejected"
+                        else "comparison_unavailable")
+            else:
+                code = ("subscriptions_only" if isinstance(comparison, dict)
+                        and isinstance(comparison.get("items"), list) else "comparison_unavailable")
+        diagnostic = razorpay_test.ProbeError(code)
+        diagnostic.probe = {"source": source, "suffix": key[-4:]}
+        raise diagnostic from None
     if not isinstance(result, dict) or not isinstance(result.get("items"), list):
         raise razorpay_test.ProbeError("provider_response")
     return {"mode": "test", "subscriptions": "reachable"}

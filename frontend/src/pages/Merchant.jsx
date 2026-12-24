@@ -20,6 +20,10 @@ const probeErrors = {
   dedicated_pair_incomplete: 'Set both RG_TEST_KEY_ID and RG_TEST_KEY_SECRET, or remove both Preview overrides and redeploy.',
   live_key_blocked: 'Live key blocked. Use a test key pair for this Preview branch.',
   invalid_test_id: 'Check that the Preview key ID starts with rzp_test_ and has no quotes.',
+  both_rejected: 'Razorpay rejected authentication on both Subscriptions and Payments (401). Compare this ID with the active test key in Razorpay.',
+  subscriptions_only: 'Payments accepted the test pair. Subscriptions returned 401. Check Subscriptions access with Razorpay before changing keys.',
+  comparison_unavailable: 'Subscriptions returned 401. The Payments comparison was inconclusive.',
+  secret_format: 'Subscriptions returned 401. Check the test secret for quotes, spaces, or a pasted key ID.',
   credentials_rejected: 'Razorpay rejected authentication. Check that the test key and secret belong to the same pair.',
   subscriptions_denied: 'Razorpay denied access to Subscriptions. Check test account permissions.',
   request_rejected: 'Razorpay rejected the subscriptions request (400). Check test account access.',
@@ -41,11 +45,13 @@ async function api(token, path, command) {
   }
   const res = await fetch('/api/v2/' + path, options);
   if (!res.ok && path === 'integrations/razorpay-test' && res.status !== 401) {
-    const {code, requestId} = await res.json().catch(() => ({}));
+    const {code, requestId, probe} = await res.json().catch(() => ({}));
     const fallback = res.status === 403 ? 'Sign in as the configured test workspace owner.'
       : 'Connection check failed (HTTP ' + res.status + '). Refresh the workspace and retry.';
     const message = Object.hasOwn(probeErrors, code) ? probeErrors[code] : fallback;
-    throw new Error(message + (/^[a-f0-9]{32}$/.test(requestId) ? ' Reference ' + requestId : ''));
+    const selected = ['RG_TEST_KEY_ID', 'RAZORPAY_KEY_ID'].includes(probe?.source)
+      && /^[a-zA-Z0-9]{4}$/.test(probe.suffix) ? ' Using ' + probe.source + ' ending in ' + probe.suffix + '.' : '';
+    throw new Error(message + selected + (/^[a-f0-9]{32}$/.test(requestId) ? ' Reference ' + requestId : ''));
   }
   if (!res.ok) throw new Error(({
     401: 'Session expired. Sign in again.',

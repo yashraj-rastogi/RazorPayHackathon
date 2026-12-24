@@ -37,7 +37,7 @@ Use a single isolated test account for this workspace. The callback requires an 
 | RG_TEST_KEY_SECRET | Corresponding private test API secret |
 | RG_TEST_WEBHOOK_SECRET | A separate high-entropy secret used exclusively for this test webhook |
 
-As owner, select **Check Razorpay test connection**. This reads at most one subscription and discards the response. A successful check verifies API access only. It cannot validate the account mapping, webhook signature or public delivery.
+As owner, select **Check Razorpay test connection**. This reads at most one subscription. On a 401 it can compare access to one test payment with the same credentials. Both responses are discarded. Only the owner sees the selected variable name and last four key ID characters on authentication failure. A successful check verifies API access only. It cannot validate the account mapping, webhook signature or public delivery.
 
 The callback is POST /api/v2/webhooks/razorpay-test. Subscribe only to subscription.pending, subscription.halted and subscription.charged in test mode. Use a dedicated staging endpoint reachable by the provider. An interactive Vercel login blocks callbacks. Keep preview protection enabled and never paste project-wide bypass tokens into callback URLs. Do not configure the callback until dedicated delivery access is available.
 

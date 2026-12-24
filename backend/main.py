@@ -46,6 +46,8 @@ async def http_error(request: Request, exc: StarletteHTTPException):
     if (isinstance(exc, razorpay_test.ProbeError)
             and request.url.path == "/api/v2/integrations/razorpay-test"):
         request.state.probe_code = exc.detail
+        if hasattr(exc, "probe"):
+            request.state.probe = exc.probe
     # Older handlers can include provider responses in exception details.
     messages = {
         400: "Request could not be processed.",
@@ -111,7 +113,8 @@ async def merchant_response(request: Request, call_next):
                  405: "method_not_allowed", 409: "conflict", 422: "invalid_request"}
         response = JSONResponse(
             {"code": getattr(request.state, "probe_code", codes.get(response.status_code, "unavailable")),
-             "requestId": request_id},
+             "requestId": request_id,
+             **({"probe": request.state.probe} if hasattr(request.state, "probe") else {})},
             status_code=response.status_code,
             headers={k: v for k, v in response.headers.items() if k.startswith("access-control-")},
         )

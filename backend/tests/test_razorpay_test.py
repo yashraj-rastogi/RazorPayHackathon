@@ -135,7 +135,7 @@ def test_unsafe_or_partial_pair_is_rejected(change):
         assert exc.value.status_code == 503
 
 
-@pytest.mark.parametrize("status,code", [(401, "credentials_rejected"), (403, "subscriptions_denied"),
+@pytest.mark.parametrize("status,code", [(401, "both_rejected"), (403, "subscriptions_denied"),
                                          (429, "rate_limited"), (500, "provider_error")])
 def test_probe_error_is_sanitized(status, code):
     from backend.routers import merchant
@@ -150,7 +150,12 @@ def test_probe_error_is_sanitized(status, code):
             get.return_value.text = "private provider data"
             result = TestClient(app).get("/api/v2/integrations/razorpay-test")
             assert result.status_code == 503
-            assert result.json() == {"code": code, "requestId": result.headers["x-request-id"]}
+            expected = {"code": code, "requestId": result.headers["x-request-id"]}
+            if status == 401:
+                expected["probe"] = {"source": "RG_TEST_KEY_ID", "suffix": "mple"}
+                assert get.call_args.args[0].endswith("/payments")
+            assert get.call_count == (2 if status == 401 else 1)
+            assert result.json() == expected
             assert result.headers["cache-control"] == "no-store"
     finally:
         del app.dependency_overrides[merchant.identity]
@@ -160,3 +165,22 @@ def test_preview_whitespace():
     with patch.dict("os.environ", {**ENV, "RG_TEST_KEY_ID": " rzp_test_Example\n",
                                   "RG_TEST_KEY_SECRET": "fixture\r\n"}):
         assert rp.probe_settings()[1] == ("rzp_test_Example", "fixture")
+
+
+@pytest.mark.parametrize("secret,expected", [
+    ("fixture", "subscriptions_only"), ('"fixture"', "secret_format")])
+def test_compare_same_pair_only(secret, expected):
+    from backend.routers import merchant
+    from types import SimpleNamespace
+    env = {"VERCEL_ENV": "preview", "APP_ENV": "staging", "FIRESTORE_PROJECT_ID": "demo",
+           "RAZORPAY_KEY_ID": "rzp_test_Example", "RAZORPAY_KEY_SECRET": secret}
+    with (patch.dict("os.environ", env, clear=True), patch.object(merchant, "get_db"),
+          patch.object(merchant, "scope", return_value=(SimpleNamespace(id="demoA"), "owner")),
+          patch.object(rp, "fetch", side_effect=[rp.ProbeError("credentials_rejected"),
+                                                {"items": [{"private": "hidden"}]}]) as fetch):
+        with pytest.raises(rp.ProbeError) as failure:
+            merchant.check_razorpay("fixture")
+        assert failure.value.detail == expected
+        assert failure.value.probe == {"source": "RAZORPAY_KEY_ID", "suffix": "mple"}
+        assert fetch.call_count == (1 if expected == "secret_format" else 2)
+        assert all(call.args[0] == ("rzp_test_Example", secret) for call in fetch.call_args_list)
