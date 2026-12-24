@@ -44,6 +44,8 @@ def check_viewport(browser, width):
         assert "APPROVE RECOVERY" not in body and "SEED DEMO TELEMETRY" not in body
         if path in ("/", "/dashboard", "/cockpit", "/docs"):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path
+        if path == "/merchant":
+            assert "Merchant access is disabled" in body and page.locator("input").count() == 0
         if path == "/":
             page.get_by_role("button", name="Replay event").click()
             page.get_by_text("Duplicate ignored. Still one case.").wait_for(timeout=4000)

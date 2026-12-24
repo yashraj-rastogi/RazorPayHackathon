@@ -52,7 +52,10 @@ jobs:
       - run: npm ci
       - run: node --test tests/simulation.test.js
       - run: npm run lint -- --deny-warnings
-      - run: npm run build
+      - name: Verify production excludes merchant configuration
+        run: |
+          VERCEL_ENV=production VITE_FIREBASE_API_KEY=ci-preview-only-marker npm run build
+          if grep -rFq 'ci-preview-only-marker' dist; then exit 1; fi
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -66,3 +69,10 @@ jobs:
           python tests/smoke.py
           VITE_FIREBASE_API_KEY=fixture npm run build
           python tests/merchant.py
+          npm run demo
+          python tests/portable.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RevGuard-Demo
+          path: frontend/dist/portable/RevGuard-Demo.html
+          if-no-files-found: error

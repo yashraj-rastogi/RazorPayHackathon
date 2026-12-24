@@ -1,5 +1,9 @@
 """Public diagnostics and explicitly local-only v1 operations."""
 import os
+import json
+import logging
+from time import perf_counter
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,6 +15,11 @@ from backend import config
 from backend.routers import razorpay_test
 from backend.db import firestore
 from backend.routers import cases, dashboard, events, metrics, simulate, webhooks, merchant
+
+request_log = logging.getLogger("revguard.requests")
+request_log.setLevel(logging.INFO)
+if not request_log.hasHandlers():
+    request_log.addHandler(logging.StreamHandler())
 
 app = FastAPI(
     title="RevGuard API",
@@ -99,16 +108,17 @@ app.include_router(razorpay_test.router)
 
 @app.middleware("http")
 async def merchant_response(request: Request, call_next):
-    if not request.url.path.startswith("/api/v2/"):
+    started = perf_counter()
+    merchant_route = request.url.path.startswith("/api/v2/")
+    if not merchant_route and request.url.path not in ("/api/ready", "/api/health", "/health"):
         return await call_next(request)
-    from uuid import uuid4
     request_id = uuid4().hex
     request.state.request_id = request_id
     try:
         response = await call_next(request)
     except Exception:
         response = JSONResponse({}, status_code=503)
-    if response.status_code >= 400:
+    if merchant_route and response.status_code >= 400:
         codes = {400: "invalid_request", 401: "unauthenticated", 403: "access_denied", 404: "not_found",
                  405: "method_not_allowed", 409: "conflict", 422: "invalid_request"}
         response = JSONResponse(
@@ -122,4 +132,13 @@ async def merchant_response(request: Request, call_next):
             response.headers["WWW-Authenticate"] = "Bearer"
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Request-ID"] = request_id
+    elapsed = round((perf_counter() - started) * 1000, 2)
+    # Use a registered route template only. Never log user paths, headers or payloads.
+    record = {"event": "revguard.request", "request_id": request_id,
+              "route": getattr(request.scope.get("route"), "path", "unmatched"),
+              "status": response.status_code, "duration_ms": elapsed}
+    if getattr(request.state, "probe_code", None):
+        record["probe_code"] = request.state.probe_code
+    level = logging.WARNING if response.status_code >= 500 or elapsed >= 2000 else logging.INFO
+    request_log.log(level, json.dumps(record, separators=(",", ":")))
     return response

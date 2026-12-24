@@ -6,6 +6,8 @@ RevGuard is a recurring-payment recovery prototype. It tracks failed renewals, s
 
 ## Try the ₹799 walkthrough
 
+**Offline option** — Run `npm ci` followed by `npm run demo` inside `frontend`, then open `dist/portable/RevGuard-Demo.html`. See [release and monitoring checks](docs/RELEASE.md).
+
 Run the demo with Node.js 24. No backend or API keys are needed.
 
 ```bash
