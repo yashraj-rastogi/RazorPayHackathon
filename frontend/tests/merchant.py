@@ -62,8 +62,14 @@ with sync_playwright() as pw:
             if operation == "Create account":
                 page.get_by_text("Check your inbox").wait_for()
         page.get_by_text("₹799.00").wait_for()
+        page.get_by_text("Workspace report failed (HTTP 503). Retry the report. Reference " + "b"*32).wait_for()
+        assert "private" not in page.locator("body").inner_text()
+        page.get_by_text("Workspace report", exact=True).click()
+        page.get_by_text("4 cases · 1 synthetic").wait_for()
+        page.get_by_text("₹1,000.00", exact=True).wait_for()
         button = page.get_by_text("Run ₹799 test")
         if role == "owner":
+            page.get_by_text("Settings & test tools").click()
             page.get_by_text("Check Razorpay test connection").click()
             page.get_by_text("Using RG_TEST_KEY_ID ending in abcd").wait_for()
             page.get_by_text("Verify a test subscription").click()
@@ -76,6 +82,7 @@ with sync_playwright() as pw:
             page.get_by_text("Reserved one check").wait_for()
         else:
             assert button.count() == 0
+        page.get_by_role("button", name="Inspect sample").click()
         page.get_by_text("View history").click()
         page.get_by_text("RESERVED · merchant").wait_for()
         if role == "viewer":
@@ -84,17 +91,12 @@ with sync_playwright() as pw:
             page.get_by_label("Review note").fill("Checked")
             page.get_by_text("Save review").click()
             page.get_by_text("Review saved").wait_for()
-        page.get_by_text("Workspace report").click()
-        page.get_by_text("Workspace report failed (HTTP 503). Retry the report. Reference " + "b"*32).wait_for()
-        assert "private" not in page.locator("body").inner_text()
-        page.get_by_text("Workspace report", exact=True).click()
-        page.get_by_text("4 cases · 1 synthetic").wait_for()
-        page.get_by_text("₹1,000.00", exact=True).wait_for()
-        page.locator("article").get_by_text("Simulation", exact=True).wait_for()
+        page.get_by_text("Simulation", exact=True).wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.get_by_text("Load more cases").click()
-        page.get_by_text("Payment recorded", exact=True).wait_for()
-        page.get_by_text("second · PROVIDER_PAID").wait_for()
+        page.get_by_role("button", name="Inspect second").click()
+        page.get_by_text("Payment recorded. No reminder needed.").wait_for()
+        page.get_by_text("Paid", exact=True).wait_for()
         assert page.get_by_text("Load more cases").count() == 0
         page.get_by_text("Sign out").click()
         page.get_by_label("Password").wait_for()

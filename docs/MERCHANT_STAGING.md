@@ -66,3 +66,11 @@ Case recommendations are status-based rules. No action runs automatically. Manua
 Open /demo. Filter by Awaiting retry, search for 1035 and clear the filters. Simulate settlement of INV-1042 and inspect its timeline. The sample balance falls from ₹3,797 to ₹1,298. Reset restores the original invoices. The demo uses in-memory data and performs no API calls.
 
 The signed-in queue searches loaded pages only. Review first orders provider review cases before pending, paid and simulated cases. The workspace report remains independent of filters.
+
+### Dashboard and reminder policy
+
+The overview loads on sign-in. Use Workspace report to retry or recalculate. Value and Count switch the open-invoice breakdown between shares of outstanding paise and shares of open invoices. The denominator excludes simulations and settled invoices. No live revenue trends are inferred. Test actions are under Settings & test tools.
+
+Select Inspect for full identifiers, version, advice and activity. In /demo, inspect INV-1042. For a draft, confirm no retries remain and the invoice is unpaid, choose a channel, grant simulated consent and specify no reminder within 24 hours. Switching channels clears consent. Try opting out and confirm the draft disappears.
+
+The 24-hour window is a demo policy assumption. These controls model scenarios only. They never store or verify actual consent, contact a customer or authorize a payment. Closing the case resets inputs. Viewers cannot open the merchant draft controls. Any future delivery service must independently check authoritative consent, opt-outs, payment state and contact history server-side.

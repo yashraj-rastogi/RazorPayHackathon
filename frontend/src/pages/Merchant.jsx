@@ -88,6 +88,19 @@ export default function Merchant() {
     return () => clearTimeout(timeout);
   }, [session]);
 
+  const token = session?.token;
+  const needsReport = !!session && !session.report;
+  useEffect(() => {
+    if (!token || !needsReport) return;
+    let current = true;
+    api(token,'report').then(data=>{
+      if (current) setSession(old=>old && {...old,report:data,reportError:null});
+    }).catch(error=>{
+      if (current) setSession(old=>old && {...old,reportError:error.message});
+    });
+    return ()=>{current=false;};
+  }, [token,needsReport]);
+
   async function run(action) {
     setBusy(true);
     setMessage('');
@@ -161,7 +174,7 @@ export default function Merchant() {
   }
 
   async function report() {
-    setSession(old => old && {...old, report: null});
+    setSession(old => old && {...old, reportError: null});
     const data = await api(session.token, 'report');
     setSession(old => old && {...old, report: data});
   }
@@ -206,7 +219,7 @@ export default function Merchant() {
   </main>;
   return <Workspace>
         <p role="status">{message}</p>
-        <h2>{session.member.workspaceId} · {session.member.role}</h2>
+        <small>{session.member.workspaceId} · {session.member.role}</small>
         <div className="merchant-tools">
         <button className="btn" disabled={busy} onClick={() => location.reload()}>Sign out</button>
         <button className="btn" disabled={busy} onClick={() => run(async () => {
@@ -215,6 +228,12 @@ export default function Merchant() {
           setSession(old => old && {...old, member, items, nextCursor, lookup: null, report: null, history: null});
           setPending(null);
         })}>Refresh</button>
+        <button className="btn" disabled={busy} onClick={() => run(report)}>Workspace report</button>
+        </div>
+        {session.reportError && <p role="alert">{session.reportError}</p>}
+        {session.member.role === 'owner' && <details className="workspace-settings">
+          <summary>Settings &amp; test tools</summary>
+          <div className="merchant-tools">
         {session.member.role === 'owner' && <button className="btn" disabled={busy}
           onClick={() => run(simulate)}>Run ₹799 test</button>}
         {session.member.role === "owner" && <button className="btn" disabled={busy}
@@ -222,9 +241,8 @@ export default function Merchant() {
             await api(session.token, "integrations/razorpay-test");
             setMessage("Razorpay test subscriptions API connected. Webhook delivery remains unverified.");
           })}>Check Razorpay test connection</button>}
-        <button className="btn" disabled={busy} onClick={() => run(report)}>Workspace report</button>
-        </div>
-        {session.member.role === 'owner' && <details style={{marginTop: '1.5rem'}}>
+          </div>
+          <details>
           <summary style={{cursor: 'pointer'}}>Verify a test subscription</summary>
           <form onSubmit={lookup}>
             <label>Razorpay subscription ID
@@ -245,9 +263,9 @@ export default function Merchant() {
                 : 'No matching webhook recorded for this subscription.'}</p>
             <small>Read-only check. Event types cover all billing cycles.</small>
           </section>}
-        </details>}
+        </details></details>}
         {session.report && <RecoveryReport data={session.report} />}
-        <Queue items={session.items} more={!!session.nextCursor}>{item => <>
+        <Queue canPreview={session.member.role!=="viewer"} items={session.items} more={!!session.nextCursor}>{item => <>
           <button className="btn" disabled={busy} onClick={() => run(() => historyFor(item.id))}>
             View history
           </button>

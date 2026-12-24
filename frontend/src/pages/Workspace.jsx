@@ -1,15 +1,17 @@
+import {money} from "./recoveryPolicy";
 import {useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link,useLocation} from 'react-router-dom';
 import {ShieldCheck, LayoutDashboard, Layers, PlayCircle, BookOpen} from 'lucide-react';
 import RecoveryReport, {Recommendation} from './RecoveryReport';
 import './Merchant.css';
 
 export function Workspace({children, demo=false}) {
+  const {hash}=useLocation();
   return <div className="rg-work">
     <nav aria-label="Workspace">
       <Link to="/" className="work-logo"><ShieldCheck/>RevGuard</Link>
-      <a href="#overview"><LayoutDashboard/>Overview</a>
-      <a href="#queue"><Layers/>Cases</a>
+      <a aria-current={hash!=="#queue"?"location":undefined} href="#overview"><LayoutDashboard/>Overview</a>
+      <a aria-current={hash==="#queue"?"location":undefined} href="#queue"><Layers/>Cases</a>
       <Link to="/simulate"><PlayCircle/>Simulator</Link>
       <Link to="/docs"><BookOpen/>Architecture</Link>
     </nav>
@@ -25,7 +27,8 @@ const labels = {REVIEW:'Needs review', RETRY_PENDING:'Awaiting retry', PROVIDER_
 const rank = item => item.source === 'synthetic' ? 4 :
   ({REVIEW:0, RETRY_PENDING:1, PROVIDER_PAID:2}[item.status] ?? 3);
 
-export function Queue({items, children, more}) {
+export function Queue({items, children, more,canPreview=false,initial=""}) {
+  const [expanded,expand]=useState(initial);
   const [search, find] = useState('');
   const [filter, select] = useState('');
   const [sort, order] = useState('priority');
@@ -47,14 +50,22 @@ export function Queue({items, children, more}) {
     </div>
     <small aria-live="polite">{rows.length} of {items.length} loaded cases{more && ' · Load more to extend search'}</small>
     {!rows.length && <p>{items.length ? 'No matching cases.' : 'No cases in this workspace yet.'}</p>}
-    {rows.map(item=><article key={item.id}>
-      <div className="work-row">
-        <h3>{item.id} <span className={'work-chip tone-'+rank(item)}>· {item.status}</span></h3>
-        <p><strong>₹{(item.amountPaise/100).toFixed(2)}</strong> · Version {item.version}</p>
-      </div>
-      <Recommendation item={item}/>
-      {children(item)}
-    </article>)}
+    {!!rows.length && <table className="case-grid">
+      <thead><tr><th>Case</th><th>Status</th><th>Invoice</th><th>Details</th></tr></thead>
+      {rows.map(item=><tbody key={item.id}>
+        <tr><td>{item.id.length>21 ? item.id.slice(0,5)+'…'+item.id.slice(-9) : item.id}</td>
+          <td><span className={'work-chip tone-'+rank(item)}>{item.source==='synthetic'?'Simulation':labels[item.status]||'Unknown'}</span></td>
+          <td>{money(item.amountPaise)}</td>
+          <td><button className="btn" aria-expanded={expanded===item.id} aria-label={(expanded===item.id?'Close ':'Inspect ')+item.id}
+            onClick={()=>expand(expanded===item.id?'':item.id)}>{expanded===item.id?'Close':'Inspect'}</button></td>
+        </tr>
+        {expanded===item.id && <tr><td colSpan="4"><article>
+          <small>{item.id} · Version {item.version}</small>
+          <Recommendation key={item.version} item={item} canPreview={canPreview}/>
+          {children(item)}
+        </article></td></tr>}
+      </tbody>)}
+    </table>}
   </section>;
 }
 
@@ -72,14 +83,14 @@ export default function Demo() {
     return {quantity:rows.length, paise:rows.reduce((sum,row)=>sum+row.amountPaise,0)};
   }
   return <Workspace demo>
-    <p>Explore a fictional subscription business. Simulate a settlement to see the balance and case history change. Nothing leaves this browser.</p>
+    <p>Inspect a case to try a reminder preview, or simulate a settlement.</p>
     <button className="btn btn-primary" onClick={()=>{settle(!paid);show(paid?'':'INV-1042');}}>
       {paid?'Reset demo':'Simulate settlement for INV-1042'}
     </button>
     <p role="status">{paid && 'INV-1042 settled in the demo. Outstanding balance reduced by ₹2,499.'}</p>
     <RecoveryReport data={{cases:items.length,synthetic:0,unmatched:0,review:group('REVIEW'),
       pending:group('RETRY_PENDING'),providerPaise:group('PROVIDER_PAID').paise,reminderPaise:0}} demo/>
-    <Queue items={items}>{item=><>
+    <Queue key={String(paid)} items={items} initial={paid?"INV-1042":""} canPreview>{item=><>
       <button className="btn" aria-expanded={selected===item.id} onClick={()=>show(selected===item.id?'':item.id)}>View history</button>
       {selected===item.id && <ol className="work-log">
         <li>09:00 · Renewal invoice issued</li>

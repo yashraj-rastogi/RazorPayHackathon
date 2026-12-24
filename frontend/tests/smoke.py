@@ -49,11 +49,25 @@ def check_viewport(browser, width):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             page.get_by_text("₹3,797.00", exact=True).wait_for()
             page.get_by_label("Case status").select_option("RETRY_PENDING")
-            assert page.locator("#queue article").count() == 2
+            assert page.locator("#queue tbody").count() == 2
             page.get_by_label("Search case ID").fill("1035")
-            assert page.locator("#queue article").count() == 1
+            assert page.locator("#queue tbody").count() == 1
             page.get_by_label("Search case ID").fill("")
             page.get_by_label("Case status").select_option("")
+            page.get_by_role("button",name="Count",exact=True).click()
+            page.get_by_text("Needs review · 33%").wait_for()
+            page.get_by_role("button", name="Inspect INV-1042").click()
+            page.get_by_label("Still unpaid").check()
+            page.get_by_label("Reminder in last 24h").select_option("no")
+            page.get_by_label("Channel consent").select_option("granted")
+            page.get_by_text("Subject: Your subscription renewal").wait_for()
+            page.get_by_label("Channel", exact=True).select_option("SMS")
+            assert page.locator("blockquote").count() == 0
+            page.get_by_label("Channel consent").select_option("granted")
+            page.get_by_text("Reply STOP").wait_for()
+            page.get_by_label("Channel consent").select_option("stopped")
+            assert page.locator("blockquote").count() == 0
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             page.get_by_text("Simulate settlement for INV-1042").click()
             page.get_by_text("₹1,298.00", exact=True).first.wait_for()
             page.get_by_text("10:30 · Settlement recorded").wait_for()
