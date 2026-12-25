@@ -1,3 +1,4 @@
+import {Workspace, CaseInspector} from './Workspace';
 import { useState, useEffect } from 'react';
 import { Link, Navigate, useParams, useLocation } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ShieldCheck, Repeat2, Check, Clock3, Ban, Layers, LockKeyhole, FileCheck2 } from 'lucide-react';
@@ -149,28 +150,27 @@ export function SampleInvoice() {
     return ()=>{active=false;};
   },[caseId,entry]);
   if (!entry) return <Navigate to="/cockpit" replace/>;
-  const {label,color,icon:Icon} = groups.find(group=>group.status===entry.status);
+  const {label} = groups.find(group=>group.status===entry.status);
   const decision = {QUEUE_FOR_REVIEW:'Review before contact',AUTO:'Payment matched',BLOCKED:'Outreach blocked'}[entry.policy.decision];
-  return <main className="rg"><Top active="cases"/>
-    <div className="rg-heading">
-      <div><div className="rg-kicker">Read-only demo</div><h1>Sample invoice · {caseId}</h1></div>
-      <Link to="/cockpit" state={{filter:state?.filter}} className="rg-cta">← Back to dashboard</Link>
-    </div>
-    <section className="rg-summary rg-invoice">
-      <div><small>Renewal amount</small><strong>{money(entry.amount)}</strong></div>
-      <span style={{background:color}}><Icon size={18}/>{label}</span>
-    </section>
-    <div className="rg-facts">
-      <section><h2>{decision}</h2><p>{entry.diagnosis.explanation}</p>
-        <p>Customer outreach is disabled in this sample.</p></section>
-      <section><h2>Case details</h2>
-        <dl>{[['Priority score',entry.priority_score],['Recovery estimate',Math.round(entry.recovery_probability*100)+'%'],
-          ['Payment attempts',entry.attempt_count],['Policy version',entry.policy.policy_version]].map(([key,value])=>
-          <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></section>
-    </div>
-    <details className="rg-history"><summary>Audit Trail ({audit.length})</summary>
-      <ol>{audit.map(event=><li key={event.stage}><b>{event.action}</b> · {event.actor} · {new Date(event.timestamp).toLocaleString()}</li>)}</ol>
-    </details>
-    <footer>Sample data · No payments or messages<Link to="/simulate">Run a simulation <ArrowRight size={16}/></Link></footer>
-  </main>;
+  const tone = {QUEUED_FOR_REVIEW:0,RECOVERED:2,CLOSED:3}[entry.status];
+  return <Workspace invoice={caseId}>
+    <Link to="/cockpit" state={{filter:state?.filter}} className="btn">← Back to dashboard</Link>
+    <CaseInspector key={caseId} id={caseId} amount={entry.amount} status={label} tone={tone}
+      version={'Policy '+entry.policy.policy_version}>
+      <section className="policy">
+        <strong>{decision}</strong>
+        <p>{entry.diagnosis.explanation}</p>
+        <small>Customer outreach is disabled in this sample.</small>
+      </section>
+      <dl className="case-numbers">
+        <div><dt>Priority score</dt><dd>{entry.priority_score}</dd></div>
+        <div><dt>Recovery estimate</dt><dd>{Math.round(entry.recovery_probability*100)}%</dd></div>
+        <div><dt>Payment attempts</dt><dd>{entry.attempt_count}</dd></div>
+      </dl>
+      <details className="case-audit">
+        <summary className="btn">Audit Trail ({audit.length})</summary>
+        <ol className="work-log">{audit.map(event=><li key={event.stage}><b>{event.action}</b> · {event.actor} · {new Date(event.timestamp).toLocaleString()}</li>)}</ol>
+      </details>
+    </CaseInspector>
+  </Workspace>;
 }

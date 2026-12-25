@@ -57,6 +57,7 @@ def check_viewport(browser, width):
             page.get_by_role("button",name="Count",exact=True).click()
             page.get_by_text("Needs review · 33%").wait_for()
             page.get_by_role("button", name="Inspect INV-1042").click()
+            assert page.locator(".rg-work .case-inspector").count() == 1
             page.get_by_label("Still unpaid").check()
             page.get_by_label("Reminder in last 24h").select_option("no")
             page.get_by_label("Channel consent").select_option("granted")
@@ -99,7 +100,11 @@ def check_viewport(browser, width):
             page.get_by_text("Back to dashboard").click()
             page.get_by_text("1 invoice · ₹299").wait_for()
         if path.startswith("/cases/") or path in ("/cases", "/review"):
-            assert page.locator(".rg-nav").count() == 1
+            if path.startswith("/cases/"):
+                assert page.locator(".rg-work .case-inspector").count() == 1
+                assert page.get_by_role("navigation", name="Workspace").count() == 1
+            else:
+                assert page.locator(".rg-nav").count() == 1
             assert "Incident Telemetry" not in body
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         if path == "/simulate":

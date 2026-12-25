@@ -5,7 +5,7 @@ import {ShieldCheck, LayoutDashboard, Layers, PlayCircle, BookOpen} from 'lucide
 import RecoveryReport, {Recommendation} from './RecoveryReport';
 import './Merchant.css';
 
-export function Workspace({children, demo=false}) {
+export function Workspace({children, demo=false, invoice}) {
   const {hash}=useLocation();
   useEffect(()=>{
     if (hash === '#queue' || hash === '#overview') document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -13,14 +13,14 @@ export function Workspace({children, demo=false}) {
   return <div className="rg-work">
     <nav aria-label="Workspace">
       <Link to="/" className="work-logo"><ShieldCheck/>RevGuard</Link>
-      <Link aria-current={hash!=="#queue"?"location":undefined} to="#overview"><LayoutDashboard/>Overview</Link>
-      <Link aria-current={hash==="#queue"?"location":undefined} to="#queue"><Layers/>Cases</Link>
+      <Link aria-current={!invoice && hash!=="#queue"?"location":undefined} to={invoice?"/cockpit":"#overview"}><LayoutDashboard/>{invoice?"Dashboard":"Overview"}</Link>
+      <Link aria-current={invoice || hash==="#queue"?"location":undefined} to={invoice?"/cases":"#queue"}><Layers/>Cases</Link>
       <Link to="/simulate"><PlayCircle/>Simulator</Link>
       <Link to="/docs"><BookOpen/>Architecture</Link>
     </nav>
     <main className="merchant" id="overview">
-      <small className="work-mode">{demo ? 'Interactive demo · Fictional data' : 'Staging · Test data only'}</small>
-      <h1>Merchant workspace</h1>
+      <small className="work-mode">{invoice ? 'Read-only demo · Sample data' : demo ? 'Interactive demo · Fictional data' : 'Staging · Test data only'}</small>
+      <h1>{invoice ? 'Sample invoice · '+invoice : 'Merchant workspace'}</h1>
       {children}
     </main>
   </div>;
@@ -29,6 +29,17 @@ export function Workspace({children, demo=false}) {
 const labels = {REVIEW:'Needs review', RETRY_PENDING:'Awaiting retry', PROVIDER_PAID:'Paid'};
 const rank = item => item.source === 'synthetic' ? 4 :
   ({REVIEW:0, RETRY_PENDING:1, PROVIDER_PAID:2}[item.status] ?? 3);
+
+export function CaseInspector({id,amount,status,tone,version,children}) {
+  return <article className="case-inspector">
+    <header>
+      <div><small>Case reference · {version}</small><strong>{id}</strong></div>
+      <span className={'work-chip tone-'+tone}>{status}</span>
+      <strong>{money(amount)}</strong>
+    </header>
+    {children}
+  </article>;
+}
 
 export function Queue({items, children, more,canPreview=false,initial=""}) {
   const [expanded,expand]=useState(initial);
@@ -62,11 +73,11 @@ export function Queue({items, children, more,canPreview=false,initial=""}) {
           <td><button className="btn" aria-expanded={expanded===item.id} aria-label={(expanded===item.id?'Close ':'Inspect ')+item.id}
             onClick={()=>expand(expanded===item.id?'':item.id)}>{expanded===item.id?'Close':'Inspect'}</button></td>
         </tr>
-        {expanded===item.id && <tr><td colSpan="4"><article>
-          <small>{item.id} · Version {item.version}</small>
+        {expanded===item.id && <tr><td colSpan="4"><CaseInspector id={item.id} amount={item.amountPaise} tone={rank(item)}
+          status={item.source==='synthetic'?'Simulation':labels[item.status]||'Unknown'} version={'Version '+item.version}>
           <Recommendation key={item.version} item={item} canPreview={canPreview}/>
           {children(item)}
-        </article></td></tr>}
+        </CaseInspector></td></tr>}
       </tbody>)}
     </table>}
   </section>;
