@@ -75,3 +75,31 @@ def test_provider_error_redacted(client, monkeypatch):
         result = client.get("/api/v1/dashboard/summary")
         assert result.status_code == 503
         assert "sensitive" not in result.text
+
+
+def test_request_logging_uses_route_template(client, caplog):
+    import json
+    import logging
+    with caplog.at_level(logging.INFO, logger="revguard.requests"):
+        response = client.get("/api/v2/cases/private-id?note=private-query",
+                              headers={"X-Request-ID": "untrusted-request", "Cookie": "private-cookie"})
+    records = [r for r in caplog.records if r.name == "revguard.requests"]
+    assert len(records) == 1
+    raw = records[0].getMessage()
+    report = json.loads(raw)
+    assert "private" not in raw and "untrusted" not in raw
+    assert report["request_id"] == response.headers["x-request-id"]
+    assert report["route"] == "/api/v2/cases/{case_id}"
+    assert report["status"] == 401 and report["duration_ms"] >= 0
+
+
+def test_readiness_alert_is_safe(client, monkeypatch, firestore_client, caplog):
+    import logging
+    monkeypatch.setenv("FIRESTORE_EMULATOR_HOST", "localhost:8080")
+    firestore_client.collection.return_value.document.return_value.get.side_effect = RuntimeError("secret")
+    response = client.get("/api/ready")
+    assert response.status_code == 503 and response.json() == {"status": "not_ready"}
+    record = next(r for r in caplog.records if r.name == "revguard.requests")
+    assert record.levelno == logging.WARNING
+    assert "secret" not in record.getMessage()
+    assert response.headers["x-request-id"] in record.getMessage()

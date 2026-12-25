@@ -1,0 +1,29 @@
+.sim{max-width:1080px;margin:auto;padding:24px clamp(16px,4vw,42px) 60px;color:var(--color-dark)}
+.sim nav,.sim a,.sim button{display:flex;align-items:center;gap:9px}
+.sim nav{justify-content:space-between}
+.sim a{font-weight:700;color:inherit}
+.sim button{cursor:pointer;font:inherit;font-weight:700;min-height:44px;padding:10px 14px;background:white;color:inherit;border:2px solid;border-radius:8px;justify-content:center}
+.sim button:hover{background:#fff1d9}
+.sim button:focus-visible,.sim a:focus-visible{outline:3px solid #2267c7;outline-offset:3px}
+.sim header{margin:36px 0 22px}
+.sim header span,.sim-meta,.sim li b{font:700 13px var(--font-mono);letter-spacing:.08em}
+.sim header span{background:var(--color-accent);padding:4px 8px}
+.sim h1{font-size:clamp(30px,5vw,52px);line-height:1.1;letter-spacing:-.045em;margin:14px 0 9px}
+.sim p,.sim blockquote,.sim li{line-height:1.55}
+.sim dl,.sim-grid{display:grid;gap:18px}
+.sim dl{grid-template-columns:repeat(4,1fr);background:var(--color-dark);color:white;padding:20px 26px;border-radius:12px;margin-bottom:22px}
+.sim dt{font-size:14px;color:#c4d7fb}
+.sim dd{font:700 28px var(--font-heading);margin:4px 0 0}
+.sim-grid{grid-template-columns:1.35fr 1fr;align-items:start}
+.sim-grid>*{padding:clamp(18px,3vw,30px);background:white;border:2px solid;border-radius:12px;box-shadow:4px 4px var(--color-dark)}
+.sim h2{font-size:25px;line-height:1.2;margin:12px 0}
+.sim blockquote,.sim-note{background:#eaf5ee;border-left:4px solid #228159;padding:14px;margin:16px 0}
+.sim strong{display:block;margin-bottom:5px}
+.sim-actions{display:grid;gap:10px;margin-top:22px}
+.sim button.primary{background:var(--color-accent)}
+.sim button.primary:hover{background:var(--color-accent-hover)}
+.sim aside h2{margin-top:0}
+.sim ol{padding:0;margin:0 0 22px}
+.sim li{display:flex;gap:14px;align-items:baseline;border-bottom:1px solid #ddd;padding:12px 0}
+.sim aside a{font-size:14px;text-decoration:underline}
+@media(max-width:700px){.sim-grid{grid-template-columns:1fr}.sim dl{grid-template-columns:1fr 1fr;gap:10px;padding:14px 18px}.sim dd{font-size:23px}.sim header{margin:22px 0 16px}.sim button{font-size:14px}}

@@ -3,12 +3,12 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { api, sampleMode } from '../api';
 
 const NAV_ITEMS = [
-  { path: '/cockpit', label: 'Cockpit', icon: '⚡' },
-  { path: '/cases', label: 'Cases Ledger', icon: '📋' },
-  { path: '/review', label: 'Review Queue', icon: '👁', badge: true },
+  { path: '/cockpit', label: 'Dashboard', icon: '⚡' },
+  { path: '/cases', label: 'Cases', icon: '📋' },
+  { path: '/review', label: 'Review', icon: '👁', badge: true },
   { path: '/metrics', label: 'Evaluation', icon: '📈' },
-  { path: '/docs', label: 'Docs & Arch', icon: '📖' },
-  { path: '/', label: 'Product Home', icon: '🌐' },
+  { path: '/docs', label: 'Design', icon: '📖' },
+  { path: '/', label: 'Home', icon: '🌐' },
 ];
 
 export function Layout({ children }) {
@@ -30,7 +30,7 @@ export function Layout({ children }) {
           <div className="rail-logo">⚡</div>
           <div className="rail-brand">
             <span className="rail-brand-title">RevGuard</span>
-            <span className="rail-brand-sub">TACTICAL CONTROLLER</span>
+            <span className="rail-brand-sub">RENEWAL RECOVERY</span>
           </div>
         </div>
 

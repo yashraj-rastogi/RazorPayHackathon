@@ -34,6 +34,7 @@ export default function LandingPage() {
           </nav>
 
           <div className="landing-nav-actions">
+            {import.meta.env.VITE_FIREBASE_API_KEY && <button className="nav-link-btn" onClick={() => navigate("/merchant")}>Merchant sign in</button>}
             <button className="btn btn-primary" onClick={() => navigate('/cockpit')}>
               Launch Cockpit ⚡
             </button>
@@ -59,8 +60,8 @@ export default function LandingPage() {
           </p>
 
           <div className="hero-cta-group">
-            <button className="btn btn-primary hero-btn-main" onClick={() => navigate('/cockpit')}>
-              <span>Launch Operator Cockpit</span>
+            <button className="btn btn-primary hero-btn-main" onClick={() => navigate('/simulate')}>
+              <span>Try the ₹799 recovery demo</span>
               <span style={{ fontSize: '18px' }}>⚡</span>
             </button>
             <button className="btn btn-secondary hero-btn-sub" onClick={() => navigate('/docs')}>
@@ -69,28 +70,17 @@ export default function LandingPage() {
             </button>
           </div>
 
-          {/* Metric Highlights */}
           <div className="hero-metrics-grid">
-            <div className="hero-metric-card">
-              <span className="hero-metric-val">₹4.82L</span>
-              <span className="hero-metric-lbl">Recovered Test GMV</span>
-              <span className="hero-metric-sub">Across 80+ billing cycles</span>
-            </div>
-            <div className="hero-metric-card">
-              <span className="hero-metric-val">87.4%</span>
-              <span className="hero-metric-lbl">Recovery Success Rate</span>
-              <span className="hero-metric-sub">vs 32% legacy dunning</span>
-            </div>
-            <div className="hero-metric-card">
-              <span className="hero-metric-val">&lt; 45s</span>
-              <span className="hero-metric-lbl">Autonomous SLA</span>
-              <span className="hero-metric-sub">Webhook to recovery link</span>
-            </div>
-            <div className="hero-metric-card">
-              <span className="hero-metric-val">40%+</span>
-              <span className="hero-metric-lbl">Involuntary Churn Rescued</span>
-              <span className="hero-metric-sub">Zero child/service cut-offs</span>
-            </div>
+            {[
+              ['₹799', 'Sample renewal', 'One unpaid invoice'],
+              ['0', 'Real charges', 'All outcomes are simulated'],
+              ['STOP', 'Opt-out control', 'Block further reminders'],
+              ['1', 'Settlement per invoice', 'Replay a callback to test it'],
+            ].map(([value, label, note]) => <div className="hero-metric-card" key={label}>
+              <span className="hero-metric-val">{value}</span>
+              <span className="hero-metric-lbl">{label}</span>
+              <span className="hero-metric-sub">{note}</span>
+            </div>)}
           </div>
         </div>
       </section>
@@ -101,7 +91,7 @@ export default function LandingPage() {
           <div className="landing-section-kicker">PROBLEM TASTE // DID YOU PICK SOMETHING THAT MATTERS?</div>
           <h2 className="landing-section-title">The Silent Leak in India's Subscription Economy</h2>
           <p className="landing-section-desc">
-            In recurring payments, over <strong>40% of failures are involuntary</strong> — customers never wanted to cancel.
+            A failed renewal can interrupt service even when the customer wants to stay.
             RBI e-mandate renewal guidelines, transient UPI bank switch downtimes, and expired debit cards silently break auto-debits.
           </p>
 
@@ -276,7 +266,7 @@ export default function LandingPage() {
               <h3>Problem Taste</h3>
               <p className="rubric-quote">"Did you pick something that actually matters?"</p>
               <p className="rubric-detail">
-                Tackles India's 15-20% involuntary subscription churn crisis caused by RBI e-mandate friction and UPI limits. Protects recurring merchant revenue while standing up for everyday consumer dignity.
+                Shows how a merchant can review an unpaid renewal without interrupting a bank retry or contacting a customer who opted out.
               </p>
             </div>
 
@@ -285,7 +275,7 @@ export default function LandingPage() {
               <h3>Build Quality</h3>
               <p className="rubric-quote">"Does it run, is it structured, would you trust it?"</p>
               <p className="rubric-detail">
-                Clean neo-brutalist cockpit, event-driven FastAPI architecture, Firestore state persistence, and <strong>48/48 passing backend tests</strong>. No mock shortcuts — real Razorpay & Twilio integrations.
+                The public simulation runs in your browser. The staging workspace uses FastAPI and Firestore for case history and duplicate event handling.
               </p>
             </div>
 

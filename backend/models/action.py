@@ -31,6 +31,7 @@ class CustomerMessage(BaseModel):
     prompt_version: str = ""
     generated_at: Optional[datetime] = None
     sent: bool = False
+    delivery_status: str = "not_sent"
     sent_at: Optional[datetime] = None
     provider_reference: Optional[str] = None
 

@@ -10,6 +10,7 @@ Handles:
 """
 
 import hashlib
+import re
 import uuid
 import logging
 from datetime import datetime, timezone
@@ -132,10 +133,16 @@ def execute_recovery(case_id: str, phone_override: str | None = None) -> dict:
 
     # 4. Load customer
     customer_doc = get_document("customers", case.customer_id) or {}
+    if customer_doc.get("whatsapp_opt_in") is not True:
+        raise ValueError("Explicit consent required.")
     from backend.models.customer import Customer
     from backend import config
     default_phone = config.TWILIO_TEST_PHONE_OVERRIDE or "+919876543210"
     target_phone = phone_override or customer_doc.get("phone") or default_phone
+    if config.MESSAGING_PROVIDER == "twilio" and (
+            not config.TWILIO_TEST_PHONE_OVERRIDE or target_phone != customer_doc.get("phone")
+            or target_phone != config.TWILIO_TEST_PHONE_OVERRIDE):
+        raise ValueError("The consenting sandbox customer must match the test recipient.")
     customer = Customer(
         customer_id=case.customer_id,
         merchant_id=case.merchant_id,
@@ -143,7 +150,7 @@ def execute_recovery(case_id: str, phone_override: str | None = None) -> dict:
         phone=target_phone,
         email=customer_doc.get("email", "customer@example.com"),
         language_pref=customer_doc.get("language_pref", "english"),
-        whatsapp_opt_in=True if phone_override else customer_doc.get("whatsapp_opt_in", True),
+        whatsapp_opt_in=customer_doc["whatsapp_opt_in"],
     )
 
     # Build action record
@@ -266,18 +273,19 @@ def execute_recovery(case_id: str, phone_override: str | None = None) -> dict:
 
     # 8. Send message
     send_phone = phone_override or customer.phone or config.TWILIO_TEST_PHONE_OVERRIDE
-    if (customer.whatsapp_opt_in or phone_override) and send_phone:
+    if (get_document("customers", case.customer_id) or {}).get("whatsapp_opt_in") is True and send_phone:
         try:
             from backend.providers.messaging_mock import get_messaging_provider
             messaging = get_messaging_provider()
-            logger.info("Dispatching recovery message to phone: %s via %s", send_phone, config.MESSAGING_PROVIDER)
+            logger.info("Dispatching via %s", config.MESSAGING_PROVIDER)
             delivery = messaging.send(
                 phone=send_phone,
                 message=customer_message.message,
                 case_id=case_id,
             )
-            customer_message.sent = (delivery.status == "delivered")
-            customer_message.sent_at = now_utc()
+            customer_message.delivery_status = delivery.status
+            customer_message.sent = delivery.status in ("accepted", "delivered")
+            customer_message.sent_at = now_utc() if customer_message.sent else None
             customer_message.provider_reference = delivery.provider_reference
 
             update_document("recovery_actions", action_id, {
@@ -285,7 +293,7 @@ def execute_recovery(case_id: str, phone_override: str | None = None) -> dict:
             })
 
             write_audit(
-                action=AuditAction.MESSAGE_SENT,
+                action=AuditAction.MESSAGE_SENT if customer_message.sent else AuditAction.MESSAGE_DELIVERY_FAILED,
                 stage="recovery",
                 case_id=case_id,
                 details={"provider": delivery.provider, "reference": delivery.provider_reference},
@@ -304,7 +312,7 @@ def execute_recovery(case_id: str, phone_override: str | None = None) -> dict:
 
     # 9. Update case status
     update_document("recovery_cases", case_id, {
-        "status": CaseStatus.ACTION_SENT,
+        "status": CaseStatus.ACTION_SENT if customer_message.sent else CaseStatus.QUEUED_FOR_REVIEW,
         "recovery_pending": True,
     })
 
@@ -315,6 +323,11 @@ def execute_recovery(case_id: str, phone_override: str | None = None) -> dict:
         "provider_reference": provider_reference,
         "recovery_url": payment_link_url,
     }
+
+
+def is_stop(text):
+    return bool(re.search(r"(?<!\w)(stop|stopall|unsubscribe|cancel|end|quit|opt[ -]?out|बंद)(?!\w)",
+                          text.casefold()))
 
 
 def handle_customer_reply(reply_text: str, case_id: str, customer_id: str, sender_phone: str | None = None) -> dict:
@@ -333,13 +346,22 @@ def handle_customer_reply(reply_text: str, case_id: str, customer_id: str, sende
 
     # Get customer
     customer_doc = get_document("customers", customer_id) or {}
+    if is_stop(reply_text):
+        if customer_doc.get("whatsapp_opt_in") is not False:
+            update_document("customers", customer_id, {"whatsapp_opt_in": False})
+            write_audit(action=AuditAction.CUSTOMER_OPT_OUT_SET, stage="customer", case_id=case_id,
+                        details={"customer_id": customer_id, "source": "keyword"})
+        _block_open_cases_for_customer(customer_id)
+        return {"intent": ReplyIntent.STOP, "confidence": 1.0}
+    if customer_doc.get("whatsapp_opt_in") is not True:
+        return {"intent": ReplyIntent.OTHER, "confidence": 0.0}
     language = customer_doc.get("language_pref", "english")
 
     write_audit(
         action=AuditAction.REPLY_RECEIVED,
         stage="customer",
         case_id=case_id,
-        details={"customer_id": customer_id, "message_length": len(reply_text), "sender": sender_phone},
+        details={"customer_id": customer_id, "message_length": len(reply_text)},
     )
 
     # 1. Deterministic Language Selection
@@ -364,7 +386,7 @@ def handle_customer_reply(reply_text: str, case_id: str, customer_id: str, sende
             action=AuditAction.LANGUAGE_UPDATED,
             stage="customer",
             case_id=case_id,
-            details={"new_language": target_lang, "raw_message": reply_text},
+            details={"new_language": target_lang},
         )
 
         # Retrieve case and existing recovery link
@@ -382,7 +404,7 @@ def handle_customer_reply(reply_text: str, case_id: str, customer_id: str, sende
                 action_id = act.get("action_id")
                 break
         if not recovery_url:
-            recovery_url = "https://rzp.io/l/revguard-demo"
+            return {"intent": ReplyIntent.CHANGE_LANGUAGE, "language": target_lang, "confidence": 1.0}
 
         # Synthesize message in new language
         translated_message = _build_fallback_message(customer_name, amount_rupees, recovery_url, target_lang)
@@ -393,7 +415,7 @@ def handle_customer_reply(reply_text: str, case_id: str, customer_id: str, sende
             try:
                 from backend.providers.messaging_mock import get_messaging_provider
                 messaging = get_messaging_provider()
-                logger.info("Dispatching translated message (%s) to %s", target_lang, send_phone)
+                logger.info("Dispatching translated message (%s)", target_lang)
                 messaging.send(phone=send_phone, message=translated_message, case_id=case_id)
             except Exception as exc:
                 logger.warning("Failed to dispatch translated WhatsApp message: %s", exc)

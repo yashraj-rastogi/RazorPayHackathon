@@ -1,6 +1,6 @@
 // Read-only fixtures. No customer contact data, payment URLs or provider calls.
 const created = '2026-09-05T10:00:00Z';
-const samples = [
+export const samples = [
   ['demo-799', 79900, 'QUEUE_FOR_REVIEW', 'QUEUED_FOR_REVIEW', 'unknown', 0.58,
     'Ambiguous bank response. Verify the invoice before deciding.'],
   ['demo-499', 49900, 'AUTO', 'RECOVERED', 'temporary_failure', 0.97,

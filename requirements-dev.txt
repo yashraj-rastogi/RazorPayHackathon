@@ -2,3 +2,4 @@
 pytest
 pytest-socket
 httpx
+twilio==9.14.1

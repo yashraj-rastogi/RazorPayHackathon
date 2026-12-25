@@ -1,5 +1,9 @@
 """Public diagnostics and explicitly local-only v1 operations."""
 import os
+import json
+import logging
+from time import perf_counter
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -8,8 +12,14 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend import config
+from backend.routers import razorpay_test
 from backend.db import firestore
-from backend.routers import cases, dashboard, events, metrics, simulate, webhooks
+from backend.routers import cases, dashboard, events, metrics, simulate, webhooks, merchant
+
+request_log = logging.getLogger("revguard.requests")
+request_log.setLevel(logging.INFO)
+if not request_log.hasHandlers():
+    request_log.addHandler(logging.StreamHandler())
 
 app = FastAPI(
     title="RevGuard API",
@@ -25,7 +35,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in config.CORS_ORIGINS],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
 )
 
 
@@ -42,6 +52,14 @@ for router in (events, cases, dashboard, webhooks, metrics, simulate):
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
+    if (isinstance(exc, razorpay_test.ProbeError)
+            and request.url.path in ("/api/v2/integrations/razorpay-test", "/api/v2/integrations/razorpay-test/lookup",
+                                     "/api/v2/integrations/razorpay-test/sync")):
+        request.state.probe_code = exc.detail
+        if hasattr(exc, "probe"):
+            request.state.probe = exc.probe
+    if request.url.path == "/api/v2/report" and exc.detail == "report_index_required":
+        request.state.probe_code = "report_index_required"
     # Older handlers can include provider responses in exception details.
     messages = {
         400: "Request could not be processed.",
@@ -85,3 +103,45 @@ def readiness():
     except Exception:
         return JSONResponse({"status": "not_ready"}, status_code=503, headers=headers)
     return JSONResponse({"status": "ready"}, headers=headers)
+
+
+app.include_router(merchant.router)
+app.include_router(razorpay_test.router)
+
+
+@app.middleware("http")
+async def merchant_response(request: Request, call_next):
+    started = perf_counter()
+    merchant_route = request.url.path.startswith("/api/v2/")
+    if not merchant_route and request.url.path not in ("/api/ready", "/api/health", "/health"):
+        return await call_next(request)
+    request_id = uuid4().hex
+    request.state.request_id = request_id
+    try:
+        response = await call_next(request)
+    except Exception:
+        response = JSONResponse({}, status_code=503)
+    if merchant_route and response.status_code >= 400:
+        codes = {400: "invalid_request", 401: "unauthenticated", 403: "access_denied", 404: "not_found",
+                 405: "method_not_allowed", 409: "conflict", 422: "invalid_request"}
+        response = JSONResponse(
+            {"code": getattr(request.state, "probe_code", codes.get(response.status_code, "unavailable")),
+             "requestId": request_id,
+             **({"probe": request.state.probe} if hasattr(request.state, "probe") else {})},
+            status_code=response.status_code,
+            headers={k: v for k, v in response.headers.items() if k.startswith("access-control-")},
+        )
+        if response.status_code == 401:
+            response.headers["WWW-Authenticate"] = "Bearer"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Request-ID"] = request_id
+    elapsed = round((perf_counter() - started) * 1000, 2)
+    # Use a registered route template only. Never log user paths, headers or payloads.
+    record = {"event": "revguard.request", "request_id": request_id,
+              "route": getattr(request.scope.get("route"), "path", "unmatched"),
+              "status": response.status_code, "duration_ms": elapsed}
+    if getattr(request.state, "probe_code", None):
+        record["probe_code"] = request.state.probe_code
+    level = logging.WARNING if response.status_code >= 500 or elapsed >= 2000 else logging.INFO
+    request_log.log(level, json.dumps(record, separators=(",", ":")))
+    return response
