@@ -78,3 +78,17 @@
   .rg-hero .rg-ticket { padding:17px; }
   .rg .rg-outcomes button { padding:10px; }
 }
+
+.rg-invoice,.rg-invoice span,.rg-facts dl div {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rg-invoice span {padding:8px 16px;border-radius:30px;color:#081b33;font-weight:700}
+.rg-facts {display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0}
+.rg-facts section,.rg-history {padding:22px;background:white;border:1px solid #cad1de;border-radius:16px}
+.rg-facts h2 {margin-top:0}
+.rg-facts p+p {margin-top:12px}
+.rg-facts dd,.rg-history summary {font-weight:700}
+.rg-facts dl div {padding:5px 0}
+.rg-history {margin-bottom:28px;overflow-wrap:anywhere}
+.rg-history summary {cursor:pointer}
+.rg-history ol {padding-left:20px}
+.rg-history li {margin-top:12px}
+@media(max-width:700px){.rg-facts{grid-template-columns:1fr}.rg-invoice strong{font-size:40px}}

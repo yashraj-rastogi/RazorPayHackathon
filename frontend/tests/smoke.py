@@ -94,6 +94,14 @@ def check_viewport(browser, width):
                 page.get_by_text("1 invoice · ₹" + value).wait_for(timeout=4000)
                 assert page.locator(".rg-row").count() == 1
                 assert page.locator(".rg-row").get_attribute("href") == "/cases/" + invoice
+            page.locator(".rg-row").click()
+            page.get_by_role("heading", name="Sample invoice · demo-299").wait_for()
+            page.get_by_text("Back to dashboard").click()
+            page.get_by_text("1 invoice · ₹299").wait_for()
+        if path.startswith("/cases/") or path in ("/cases", "/review"):
+            assert page.locator(".rg-nav").count() == 1
+            assert "Incident Telemetry" not in body
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         if path == "/simulate":
             def click(label):
                 page.get_by_role("button", name=label, exact=True).click(timeout=4000)

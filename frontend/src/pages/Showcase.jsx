@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, Navigate, useParams, useLocation } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ShieldCheck, Repeat2, Check, Clock3, Ban, Layers, LockKeyhole, FileCheck2 } from 'lucide-react';
 import { move, start } from '../rehearsal';
-import { samples } from '../sample';
+import { samples, sampleApi } from '../sample';
 import './Showcase.css';
 
 const repo = 'https://github.com/yashraj-rastogi/RevGaurd';
@@ -80,8 +80,9 @@ export function Home() {
   </main>;
 }
 
-export function Overview() {
-  const [filter, setFilter] = useState('');
+export function Overview({review=false}) {
+  const {state} = useLocation();
+  const [filter, setFilter] = useState(review ? 'QUEUED_FOR_REVIEW' : state?.filter || '');
   const sum = rows => rows.reduce((total, row) => total + row.amount, 0);
   const total = sum(samples);
   const metrics = groups.map(group => {
@@ -107,7 +108,7 @@ export function Overview() {
     <section aria-live="polite"><p>{visible.length} {visible.length === 1 ? 'invoice' : 'invoices'} · {money(sum(visible))}</p>
       {visible.map(item => {
         const {label, icon: Icon, color} = groups.find(m => m.status === item.status);
-        return <Link key={item.case_id} to={'/cases/'+item.case_id} className="rg-row">
+        return <Link key={item.case_id} to={'/cases/'+item.case_id} state={{filter}} className="rg-row">
           <span style={{background:color}}><Icon size={20}/></span><div><b>{item.case_id} · {label}</b><p>{item.diagnosis.explanation}</p></div>
           <strong>{money(item.amount)}</strong><ArrowRight size={20}/>
         </Link>;
@@ -132,5 +133,44 @@ export function Architecture() {
       <p>The staging workspace imported a pending ₹799 invoice through the Razorpay Test Mode API. Manual sync reads invoice data without initiating a payment. External subscription callbacks, WhatsApp delivery and hosted background workers remain unverified. The public demo uses no provider credentials.</p>
       <div className="rg-links"><Link to="/cockpit">Browse sample cases <ArrowRight size={18}/></Link><a href={repo}>View repository <ArrowUpRight size={17}/></a></div>
     </div>
+  </main>;
+}
+
+export function SampleInvoice() {
+  const {caseId} = useParams();
+  const {state} = useLocation();
+  const entry = samples.find(item => item.case_id === caseId);
+  const [audit,setAudit] = useState([]);
+  useEffect(()=>{
+    window.scrollTo(0,0);
+    if (!entry) return;
+    let active = true;
+    sampleApi.getCaseAudit(caseId).then(({events})=>{if(active) setAudit(events);});
+    return ()=>{active=false;};
+  },[caseId,entry]);
+  if (!entry) return <Navigate to="/cockpit" replace/>;
+  const {label,color,icon:Icon} = groups.find(group=>group.status===entry.status);
+  const decision = {QUEUE_FOR_REVIEW:'Review before contact',AUTO:'Payment matched',BLOCKED:'Outreach blocked'}[entry.policy.decision];
+  return <main className="rg"><Top active="cases"/>
+    <div className="rg-heading">
+      <div><div className="rg-kicker">Read-only demo</div><h1>Sample invoice · {caseId}</h1></div>
+      <Link to="/cockpit" state={{filter:state?.filter}} className="rg-cta">← Back to dashboard</Link>
+    </div>
+    <section className="rg-summary rg-invoice">
+      <div><small>Renewal amount</small><strong>{money(entry.amount)}</strong></div>
+      <span style={{background:color}}><Icon size={18}/>{label}</span>
+    </section>
+    <div className="rg-facts">
+      <section><h2>{decision}</h2><p>{entry.diagnosis.explanation}</p>
+        <p>Customer outreach is disabled in this sample.</p></section>
+      <section><h2>Case details</h2>
+        <dl>{[['Priority score',entry.priority_score],['Recovery estimate',Math.round(entry.recovery_probability*100)+'%'],
+          ['Payment attempts',entry.attempt_count],['Policy version',entry.policy.policy_version]].map(([key,value])=>
+          <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></section>
+    </div>
+    <details className="rg-history"><summary>Audit Trail ({audit.length})</summary>
+      <ol>{audit.map(event=><li key={event.stage}><b>{event.action}</b> · {event.actor} · {new Date(event.timestamp).toLocaleString()}</li>)}</ol>
+    </details>
+    <footer>Sample data · No payments or messages<Link to="/simulate">Run a simulation <ArrowRight size={16}/></Link></footer>
   </main>;
 }
