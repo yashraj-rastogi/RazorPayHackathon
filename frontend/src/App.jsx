@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Home, Overview, Architecture } from './pages/Showcase';
+import { Home, Overview, Architecture, SampleInvoice } from './pages/Showcase';
 import { sampleMode } from './api';
 import Simulation from './pages/Simulation';
 import Demo from './pages/Workspace';
@@ -32,9 +32,9 @@ export default function App() {
         {/* Cockpit & Operational App wrapped in Layout */}
         <Route path="/cockpit" element={<Frame><Dashboard /></Frame>} />
         <Route path="/dashboard" element={<Frame><Dashboard /></Frame>} />
-        <Route path="/cases" element={<Layout><Cases /></Layout>} />
-        <Route path="/cases/:caseId" element={<Layout><CaseDetail /></Layout>} />
-        <Route path="/review" element={<Layout><ReviewQueue /></Layout>} />
+        <Route path="/cases" element={sampleMode ? <Overview/> : <Layout><Cases /></Layout>} />
+        <Route path="/cases/:caseId" element={sampleMode ? <SampleInvoice/> : <Layout><CaseDetail /></Layout>} />
+        <Route path="/review" element={sampleMode ? <Overview review/> : <Layout><ReviewQueue /></Layout>} />
         <Route path="/metrics" element={<Layout><Metrics /></Layout>} />
         <Route path="/docs" element={<Frame><Docs /></Frame>} />
 
