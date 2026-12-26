@@ -6,7 +6,7 @@ import { move, start } from '../rehearsal';
 import { samples, sampleApi } from '../sample';
 import './Showcase.css';
 
-const repo = 'https://github.com/yashraj-rastogi/RevGaurd';
+const repo = 'https://github.com/yashraj-rastogi/RevGuard';
 const money = paise => '₹' + (paise / 100).toLocaleString('en-IN');
 const groups = [
   {status: 'QUEUED_FOR_REVIEW', label: 'In review', color: '#ffb443', icon: Clock3},

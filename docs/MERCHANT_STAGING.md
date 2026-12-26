@@ -74,3 +74,11 @@ The overview loads on sign-in. Use Workspace report to retry or recalculate. Val
 Select Inspect for full identifiers, version, advice and activity. In /demo, inspect INV-1042. For a draft, confirm no retries remain and the invoice is unpaid, choose a channel, grant simulated consent and specify no reminder within 24 hours. Switching channels clears consent. Try opting out and confirm the draft disappears.
 
 The 24-hour window is a demo policy assumption. These controls model scenarios only. They never store or verify actual consent, contact a customer or authorize a payment. Closing the case resets inputs. Viewers cannot open the merchant draft controls. Any future delivery service must independently check authoritative consent, opt-outs, payment state and contact history server-side.
+
+## Run the synthetic review worker
+
+Use a separate scheduled process on the reviewed revision with the backend requirements installed. The public Vercel app never starts this process. Supply APP_ENV=staging, RG_TEST_WORKSPACE, FIRESTORE_PROJECT_ID and a matching staging FIREBASE_CREDENTIALS_JSON through the host's private environment. Leave FIRESTORE_EMULATOR_HOST unset on staging. No Razorpay or messaging secrets are needed.
+
+Run `python -m backend.review_worker` once after submitting a synthetic invoice. Check for one DONE result and the matching audit entry. Repeat immediately with no other pending jobs and expect an empty JSON object. A pass attempts up to 25 checks, including expired leases. Failed checks become eligible after backoff and reach REVIEW after three attempts. Schedule subsequent passes only on the dedicated staging workspace. Stop the schedule to pause processing.
+
+The emulator suite launches this command twice as a subprocess. A hosted staging run still requires separate verification.

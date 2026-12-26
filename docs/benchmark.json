@@ -1,0 +1,27 @@
+{
+  "python": "3.12.16",
+  "concurrency": 8,
+  "new": {
+    "requests": 100,
+    "errors": 0,
+    "ms": {
+      "p50": 23.18,
+      "p95": 42.74
+    }
+  },
+  "replay": {
+    "requests": 100,
+    "errors": 0,
+    "ms": {
+      "p50": 43.16,
+      "p95": 56.91
+    }
+  },
+  "records": {
+    "cases": 100,
+    "events": 100,
+    "actions": 100,
+    "jobs": 100
+  },
+  "distinct_actions": 100
+}

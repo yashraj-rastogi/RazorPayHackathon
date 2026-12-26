@@ -2,7 +2,7 @@
 
 Keep the Vercel preview protected. This separate service exposes only GET /health and POST /api/v2/webhooks/razorpay-test. It uses the same signed event handler as the workspace. Deploying it gives Render access to the staging credentials. Only proceed if you approve that hosting arrangement.
 
-1. In [Render](https://dashboard.render.com/), choose New → Blueprint. Connect RevGaurd, select development/merchant-workspaces and render.yaml. Review the free web service and branch before applying. Automatic service deploys are off. Manually deploy reviewed revisions.
+1. In [Render](https://dashboard.render.com/), choose New → Blueprint. Connect RevGuard, select development/merchant-workspaces and render.yaml. Review the free web service and branch before applying. Automatic service deploys are off. Manually deploy reviewed revisions.
 2. Enter these values privately in Render. Use a dedicated staging Firestore service account with only the required database access. Never copy production credentials, Vercel tokens or live keys.
    - FIRESTORE_PROJECT_ID and FIREBASE_CREDENTIALS_JSON for the same staging database as Preview.
    - RG_TEST_ACCOUNT_ID, RG_TEST_KEY_ID and RG_TEST_KEY_SECRET for the same Razorpay test account.

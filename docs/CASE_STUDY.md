@@ -19,12 +19,12 @@ A subscription can generate several failure notifications for one invoice. If ea
 
 ## Measured behavior
 
-One local run on Python 3.12.16 and Firestore emulator 1.19.8 used eight threads. The first phase submitted 100 unique synthetic events, then the second submitted the same 100 again. Each invocation timed the server-side intake function including membership lookup and Firestore operations. Percentiles use nearest rank over successful invocations. HTTP, sign-in, cloud latency and provider calls were excluded.
+[The recorded local run](benchmark.json) on Python 3.12.16 and Firestore emulator 1.19.8 used eight threads. The first phase submitted 100 unique synthetic events, then the second submitted the same 100 again. Each invocation timed the server-side intake function including membership lookup and Firestore operations. Percentiles use nearest rank over successful invocations. HTTP, sign-in, cloud latency and provider calls were excluded.
 
 | Phase | Calls | Errors | Median | p95 |
 | --- | ---: | ---: | ---: | ---: |
-| New events | 100 | 0 | 32.02 ms | 87.21 ms |
-| Exact replays | 100 | 0 | 48.63 ms | 63.90 ms |
+| New events | 100 | 0 | 23.18 ms | 42.74 ms |
+| Exact replays | 100 | 0 | 43.16 ms | 56.91 ms |
 
 The final journal contained 100 events, 100 cases, 100 actions tied to distinct cases and 100 jobs. No duplicate action was observed. These timings describe one local run. They are unsuitable as a production latency commitment.
 
