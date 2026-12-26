@@ -1,5 +1,8 @@
 """Standalone local integration suite. No production client or real tokens."""
 import os
+import subprocess
+import sys
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -69,7 +72,14 @@ def main():
     assert len(list(audit.stream())) == 8
     another = InvoiceEvent(eventId="third", invoiceId="inv2", amountPaise=100)
     accept_event(db, uid, another, uuid4().hex)
-    assert check_one(db, root, "test-inv2-check-1") == "DONE"
+    def worker_pass():
+        return json.loads(subprocess.check_output(
+            [sys.executable, "-m", "backend.review_worker"],
+            env={**os.environ, "RG_TEST_WORKSPACE": uid}))
+
+    assert worker_pass() == {"DONE": 1}
+    assert worker_pass() == {}
+    assert root.collection("jobs").document("test-inv2-check-1").get().get("state") == "DONE"
     assert check_one(db, root, "test-inv2-check-1") is None
     member.update({"role": "operator"})
     try:
